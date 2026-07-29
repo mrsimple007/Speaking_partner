@@ -17,8 +17,8 @@ logger = logging.getLogger(__name__)
 
 
 # Conversation states
-CHOOSING_UI_LANG, NATIVE_LANG, LEARNING_LANG, LEVEL, GENDER, INTERESTS = range(6)
-
+# states
+CHOOSING_UI_LANG, NATIVE_LANG, LEARNING_LANG, LEVEL, LEARNING_GOAL, GENDER, INTERESTS = range(7)
 
 # ───────────────────────────────────────────────────────────────
 # NEW-USER ADMIN NOTIFICATION
@@ -195,6 +195,14 @@ async def choose_level(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
         t("ask_gender", lang),
         reply_markup=keyboards.gender_keyboard(lang),
     )
+    return LEARNING_GOAL
+
+async def choose_learning_goal(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    await query.answer()
+    lang = context.user_data.get("ui_language", "en")
+    context.user_data["learning_goal"] = query.data.split(":")[1]
+    await query.edit_message_text(t("ask_gender", lang), reply_markup=keyboards.gender_keyboard(lang))
     return GENDER
 
 
@@ -283,6 +291,7 @@ async def finish_interests(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             "learning_language": context.user_data.get("learning_language"),
             "level":             context.user_data.get("level"),
             "gender":            context.user_data.get("gender"),
+            "learning_goal":     context.user_data.get("learning_goal"),
             "onboarding_step":   None,
             "status":            "idle",
         },
@@ -296,6 +305,7 @@ async def finish_interests(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         context.user_data.get("native_language"),
         context.user_data.get("learning_language"),
         context.user_data.get("level"),
+        context.user_data.get("learning_goal"),
     )
 
     await query.edit_message_text(t("interests_saved", lang))
@@ -319,6 +329,7 @@ def build_onboarding_conversation() -> ConversationHandler:
             ],
             LEARNING_LANG:    [CallbackQueryHandler(choose_learning_language, pattern=r"^learning:")],
             LEVEL:            [CallbackQueryHandler(choose_level, pattern=r"^level:")],
+            LEARNING_GOAL:    [CallbackQueryHandler(choose_learning_goal, pattern=r"^goal:")],
             GENDER:           [CallbackQueryHandler(choose_gender, pattern=r"^gender:")],
             INTERESTS: [
                 CallbackQueryHandler(finish_interests, pattern=r"^interest_done$"),

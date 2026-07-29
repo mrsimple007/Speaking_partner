@@ -151,3 +151,26 @@ alter table lingo_payments enable row level security;
 -- No public policies are created — only the service_role key
 -- (used server-side by the bot) can read/write. This blocks
 -- anonymous/public access entirely.
+
+
+
+# SWIPE 
+
+alter table lingo_users add column if not exists learning_goal text default 'general';
+
+create table if not exists lingo_swipes (
+  id bigserial primary key,
+  swiper_id bigint references lingo_users(id) on delete cascade,
+  swiped_id bigint references lingo_users(id) on delete cascade,
+  action text not null check (action in ('like','pass')),
+  created_at timestamptz default now(),
+  unique (swiper_id, swiped_id)
+);
+
+create table if not exists lingo_swipe_matches (
+  id bigserial primary key,
+  user1_id bigint references lingo_users(id) on delete cascade,
+  user2_id bigint references lingo_users(id) on delete cascade,
+  created_at timestamptz default now(),
+  unique (user1_id, user2_id)
+);

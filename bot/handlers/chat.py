@@ -33,6 +33,15 @@ async def relay_priority_guard(update: Update, context: ContextTypes.DEFAULT_TYP
         await relay_message(update, context)
         raise ApplicationHandlerStop
 
+async def _log_message_if_tracked(chat_info: dict, sender_db_id: int) -> None:
+    if chat_info.get("source") == "queue" and chat_info.get("match_id"):
+        await db.log_message_async(chat_info["match_id"], sender_db_id)
+
+
+async def _end_match_if_tracked(chat_info: dict, reason: str) -> None:
+    if chat_info.get("source") == "queue" and chat_info.get("match_id"):
+        await db.end_match_async(chat_info["match_id"], reason)
+
 
 def priority_relay_handler():
     return MessageHandler(
@@ -53,7 +62,7 @@ async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         return
 
     match_id, partner_id = chat_info["match_id"], chat_info["partner_id"]
-    await db.end_match_async(match_id, "end")
+    await _end_match_if_tracked(chat_info, "end")
     await asyncio.gather(
         db.set_status_async(telegram_id, "idle"),
         db.set_status_async(partner_id, "idle"),
@@ -96,7 +105,7 @@ async def relay_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
 
     user = await db.get_user_by_telegram_id_async(telegram_id)
-    await db.log_message_async(match_id, user["id"])
+    await _log_message_if_tracked(chat_info, user["id"])
     await db.touch_last_active_async(telegram_id)
 
     msg = update.message
@@ -156,7 +165,7 @@ async def end_chat(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     partner_id = chat_info["partner_id"]
     await typing(context, partner_id)
 
-    await db.end_match_async(match_id, "end")
+    await _end_match_if_tracked(chat_info, "end")
     await asyncio.gather(
         db.set_status_async(telegram_id, "idle"),
         db.set_status_async(partner_id, "idle"),

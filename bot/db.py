@@ -375,6 +375,139 @@ def _make_async(fn):
     wrapper.__name__ = f"{fn.__name__}_async"
     return wrapper
 
+# ---------------------------------------------------------------
+# SWIPES / DISCOVERY
+# ---------------------------------------------------------------
+def get_user_by_id(user_id: int) -> Optional[dict]:
+    res = supabase.table("lingo_users").select("*").eq("id", user_id).limit(1).execute()
+    return res.data[0] if res.data else None
+
+
+def record_swipe(swiper_id: int, swiped_id: int, action: str) -> None:
+    supabase.table("lingo_swipes").upsert(
+        {"swiper_id": swiper_id, "swiped_id": swiped_id, "action": action},
+        on_conflict="swiper_id,swiped_id",
+    ).execute()
+
+
+def get_swiped_ids(swiper_id: int) -> list:
+    res = supabase.table("lingo_swipes").select("swiped_id").eq("swiper_id", swiper_id).execute()
+    return [row["swiped_id"] for row in (res.data or [])]
+
+
+def has_liked(swiper_id: int, swiped_id: int) -> bool:
+    res = (
+        supabase.table("lingo_swipes").select("id")
+        .eq("swiper_id", swiper_id).eq("swiped_id", swiped_id).eq("action", "like")
+        .limit(1).execute()
+    )
+    return bool(res.data)
+
+import random
+
+def get_swipe_candidates(user_id: int, exclude_ids: list, ref_learning: str,
+                          ref_level: str, ref_interests: set, limit: int = 15) -> list:
+    """Scores a pool of candidates by learning-language match, level
+    closeness, and shared interests — using exactly 2 Supabase queries
+    total, regardless of pool size. (The previous version called
+    get_user_interests() once per candidate in a loop, which meant up
+    to 200 sequential network round-trips per swipe — that was the
+    cause of the multi-second delays and stale-callback-query errors.)
+    """
+    LEVEL_ORDER = ["A1", "A2", "B1", "B2", "C1", "C2", "native"]
+
+    def level_idx(level: str) -> int:
+        return LEVEL_ORDER.index(level) if level in LEVEL_ORDER else len(LEVEL_ORDER) // 2
+
+    exclude = set(exclude_ids) | {user_id}
+    pool_size = 60  # smaller pool than before; scoring is now cheap so this is plenty
+    res = (
+        supabase.table("lingo_users").select("*")
+        .neq("id", user_id)
+        .neq("learning_language", "")
+        .limit(pool_size + len(exclude))
+        .execute()
+    )
+    pool = [r for r in (res.data or []) if r["id"] not in exclude]
+    if not pool:
+        return []
+
+    # ONE bulk query for every candidate's interests, instead of one
+    # query per candidate.
+    pool_ids = [c["id"] for c in pool]
+    interests_res = (
+        supabase.table("lingo_user_interests")
+        .select("user_id, lingo_interests(code)")
+        .in_("user_id", pool_ids)
+        .execute()
+    )
+    interests_by_user: dict = {}
+    for row in (interests_res.data or []):
+        code = (row.get("lingo_interests") or {}).get("code")
+        if code:
+            interests_by_user.setdefault(row["user_id"], set()).add(code)
+
+    def score(candidate: dict) -> float:
+        s = 0.0
+        if candidate["learning_language"] == ref_learning:
+            s += 5.0
+        level_gap = abs(level_idx(candidate.get("level", "")) - level_idx(ref_level))
+        s += max(0, 3 - level_gap)
+        if ref_interests:
+            overlap = len(ref_interests & interests_by_user.get(candidate["id"], set()))
+            s += overlap * 0.5
+        return s
+
+    scored = sorted(pool, key=score, reverse=True)
+    top_slice = scored[: max(limit * 3, 15)]
+    random.shuffle(top_slice)
+    return top_slice[:limit]
+
+def create_swipe_match(user1_id: int, user2_id: int) -> dict:
+    a, b = sorted([user1_id, user2_id])
+    try:
+        res = supabase.table("lingo_swipe_matches").insert({"user1_id": a, "user2_id": b}).execute()
+        return res.data[0]
+    except Exception:
+        existing = (
+            supabase.table("lingo_swipe_matches").select("*")
+            .eq("user1_id", a).eq("user2_id", b).limit(1).execute()
+        )
+        return existing.data[0] if existing.data else {"id": None, "user1_id": a, "user2_id": b}
+
+
+def get_match_by_id(match_id: int) -> Optional[dict]:
+    res = supabase.table("lingo_swipe_matches").select("*").eq("id", match_id).limit(1).execute()
+    return res.data[0] if res.data else None
+
+
+def get_user_matches(user_id: int) -> list:
+    res = (
+        supabase.table("lingo_swipe_matches").select("*")
+        .or_(f"user1_id.eq.{user_id},user2_id.eq.{user_id}")
+        .order("created_at", desc=True)
+        .execute()
+    )
+    out = []
+    for m in res.data or []:
+        partner_id = m["user2_id"] if m["user1_id"] == user_id else m["user1_id"]
+        partner = get_user_by_id(partner_id)
+        if partner:
+            out.append({"match_id": m["id"], "partner": partner})
+    return out
+
+
+# async wrappers
+get_user_by_id_async = _make_async(get_user_by_id)
+record_swipe_async = _make_async(record_swipe)
+get_swiped_ids_async = _make_async(get_swiped_ids)
+has_liked_async = _make_async(has_liked)
+get_swipe_candidates_async = _make_async(get_swipe_candidates)
+create_swipe_match_async = _make_async(create_swipe_match)
+get_match_by_id_async = _make_async(get_match_by_id)
+get_user_matches_async = _make_async(get_user_matches)
+
+
 
 get_user_by_telegram_id_async = _make_async(get_user_by_telegram_id)
 create_user_async = _make_async(create_user)

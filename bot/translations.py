@@ -426,7 +426,126 @@ TRANSLATIONS = {
 },
 
 
+"ask_learning_goal": {
+        "uz": "🎯 Yana bir savol: nima uchun til o'rganmoqchisiz?\n\nBu partneringizga mos suhbat mavzularini tanlashga yordam beradi.",
+        "ru": "🎯 Ещё один вопрос: зачем вы изучаете язык?\n\nЭто поможет подобрать темы для разговора с партнёром.",
+        "en": "🎯 One more thing: why are you learning this language?\n\nThis helps match you with someone who wants to talk about the same things.",
+    },
+    "menu_discover": {"uz": "🎯 Anketalarni ko'rish", "ru": "🎯 Смотреть анкеты", "en": "🎯 Discover Learners"},
+    "menu_matches": {"uz": "❤️ Partnerlar", "ru": "❤️ Мои совпадения", "en": "❤️ My Matches"},
+    "like_button": {"uz": "🎯 Yoqdi", "ru": "🎯 Like", "en": "🎯 I'd Practice"},
+    "pass_button": {"uz": "➡️ O'tkazish", "ru": "➡️ Пропустить", "en": "➡️ Skip"},
+    "anketa_intro": {"uz": "👀 Yangi anketa:", "ru": "👀 Новая анкета:", "en": "👀 New profile:"},
+    "anketa_card": {
+        "uz": "🗣 Ona tili: {native}\n📚 O'rganayotgan til: {learning}\n📈 Daraja: {level}\n🎯 Maqsad: {goal}\n✨ Qiziqishlar: {interests}",
+        "ru": "🗣 Родной язык: {native}\n📚 Изучаемый язык: {learning}\n📈 Уровень: {level}\n🎯 Цель: {goal}\n✨ Интересы: {interests}",
+        "en": "🗣 Native language: {native}\n📚 Learning: {learning}\n📈 Level: {level}\n🎯 Goal: {goal}\n✨ Interests: {interests}",
+    },
+    "no_more_profiles": {
+        "uz": "🙌 Hozircha yangi anketalar tugadi!\n\nKeyinroq qaytib ko'ring — doim yangi foydalanuvchilar qo'shiladi 🌱",
+        "ru": "🙌 Новых анкет пока нет!\n\nЗаходите позже — пользователей становится больше каждый день 🌱",
+        "en": "🙌 You're all caught up — no new profiles right now!\n\nCheck back soon, new learners join every day 🌱",
+    },
+    "someone_liked_you": {
+        "uz": "💌 Kimdir sizning profilingiz bilan mashq qilishni xohlaydi!",
+        "ru": "💌 Кто-то хочет практиковаться с вами!",
+        "en": "💌 Someone wants to practice with you!",
+    },
+    "its_a_match": {
+        "uz": "🎉 Bu — moslik!\n\nIkkovingiz ham {learning} tilida mashq qilishni xohlaysiz.",
+        "ru": "🎉 Это совпадение!\n\nВы оба хотите практиковать {learning}.",
+        "en": "🎉 It's a match!\n\nYou both want to practice {learning}.",
+    },
+    "start_chatting_button": {"uz": "💬 Suhbatni boshlash", "ru": "💬 Начать чат", "en": "💬 Start Chatting"},
+    "keep_discovering_button": {"uz": "🎯 Davom etish", "ru": "🎯 Смотреть дальше", "en": "🎯 Keep Discovering"},
+    "my_matches_header": {"uz": "❤️ Sizning mosliklaringiz:", "ru": "❤️ Ваши совпадения:", "en": "❤️ Your matches:"},
+    "no_matches_yet": {
+        "uz": "🔍 Hali hech kim bilan moslik yo'q.\n\n\"🎯 Anketalarni ko'rish\" tugmasidan boshlang!",
+        "ru": "🔍 Совпадений пока нет.\n\nНачните с кнопки «🎯 Смотреть анкеты»!",
+        "en": "🔍 No matches yet.\n\nTap \"🎯 Discover Learners\" to get started!",
+    },
+    "partner_busy": {
+        "uz": "💬 Bu foydalanuvchi hozir boshqa suhbatda.\n\nBiroz keyin qayta urinib ko'ring.",
+        "ru": "💬 Этот пользователь сейчас в другом чате.\n\nПопробуйте немного позже.",
+        "en": "💬 This person is currently in another chat.\n\nTry again a bit later.",
+    },
+    "swipe_feature_announcement": {
+        "uz": "🆕 Yangilik! Endi boshqa o'rganuvchilarning anketalarini ko'rib, \"🎯 Yoqdi\" yoki \"➡️ O'tkazish\" tugmalarini bosishingiz mumkin. Ikkovingiz ham bossangiz, bu moslik degani va birgalikda til o'rganishingiz mumkin! 🎉\n\nBirinchi anketa:",
+        "ru": "🆕 Новинка! Теперь можно смотреть анкеты других учеников и нажимать «🎯 Хочу практиковаться» или «➡️ Пропустить». Если понравитесь друг другу — это совпадение! 🎉\n\nВаша первая анкета:",
+        "en": "🆕 New feature! Browse other learners' profiles and tap \"🎯 I'd Practice\" or \"➡️ Skip\". If you both like each other — it's a match! 🎉\n\nHere's your first profile:",
+    },
+
+    "like_sent_notice": {
+        "uz": "✅ Laykingiz yuborildi!\n\nAgar u ham sizga layk bossa — siz mos kelasiz va birga mashq qila olasiz 🎉",
+        "ru": "✅ Лайк отправлен!\n\nЕсли этот человек тоже поставит вам лайк — вы совпадёте и сможете практиковаться вместе 🎉",
+        "en": "✅ Your like was sent!\n\nIf they like you back, you'll match and can start practicing together 🎉",
+    },
+
+     "anketa_howto": {
+        "uz": "Pastdagi tugmalardan birini tanlang. Agar \"🎯 Yoqdi\" bossangiz, bu odamga xabar boradi. U ham sizga layk bossa — bu moslik va birga mashq qila olasiz! 🎉",
+        "ru": "Выберите одну из кнопок ниже. Если нажмёте «🎯 Хочу практиковаться», человек получит уведомление. Если он тоже лайкнет вас в ответ — это совпадение, и вы сможете начать практиковаться вместе! 🎉",
+        "en": "Choose a button below. If you tap \"🎯 I'd Practice\", they'll get notified. If they like you back too — it's a match, and you can start practicing together! 🎉",
+    },
+
+"swipe_announcement_standalone": {
+        "uz": (
+            "🎉 <b>Botimizda yangi funksiya — Anketalarni ko'rish!</b>\n\n"
+            "Endi boshqa til o'rganuvchilarning anketalarini ko'rib chiqishingiz mumkin:\n"
+            "🗣 Ona tili va o'rganayotgan tili\n"
+            "📈 Darajasi\n"
+            "🎯 Maqsadi (IELTS, sayohat, biznes va h.k.)\n"
+            "✨ Qiziqishlari\n\n"
+            "Har bir anketada 2 ta tugma bor:\n"
+            "🎯 <b>Birga mashq qilaman</b> — sizga yoqqan bo'lsa\n"
+            "➡️ <b>O'tkazish</b> — keyingisiga o'tish uchun\n\n"
+            "Agar siz bosgan odam ham sizga layk bossa — bu <b>moslik</b>! 🎉 Va darhol suhbatni boshlashingiz mumkin.\n\n"
+            "🎯 Anketalarni ko'rish — asosiy menyudagi tugma orqali boshlang!"
+        ),
+        "ru": (
+            "🎉 <b>Новая функция — Смотреть анкеты!</b>\n\n"
+            "Теперь вы можете просматривать анкеты других изучающих язык:\n"
+            "🗣 Родной и изучаемый язык\n"
+            "📈 Уровень\n"
+            "🎯 Цель (IELTS, путешествия, бизнес и т.д.)\n"
+            "✨ Интересы\n\n"
+            "У каждой анкеты есть 2 кнопки:\n"
+            "🎯 <b>Хочу практиковаться</b> — если понравилась анкета\n"
+            "➡️ <b>Пропустить</b> — чтобы посмотреть следующую\n\n"
+            "Если человек тоже лайкнет вас — это <b>совпадение</b>! 🎉 И вы сразу сможете начать общение.\n\n"
+            "🎯 Начните прямо сейчас через кнопку «Смотреть анкеты» в главном меню!"
+        ),
+        "en": (
+            "🎉 <b>New feature — Discover Learners!</b>\n\n"
+            "You can now browse other learners' profiles, showing:\n"
+            "🗣 Native and learning language\n"
+            "📈 Level\n"
+            "🎯 Goal (IELTS, travel, business, etc.)\n"
+            "✨ Interests\n\n"
+            "Each profile has 2 buttons:\n"
+            "🎯 <b>I'd Practice</b> — if you like what you see\n"
+            "➡️ <b>Skip</b> — to move to the next one\n\n"
+            "If that person likes you back too — it's a <b>match</b>! 🎉 And you can start chatting right away.\n\n"
+            "🎯 Tap \"Discover Learners\" in the main menu to try it now!"
+        ),
+    },
+
+
 }
+
+
+GOAL_OPTIONS = ["ielts", "travel", "business", "culture", "general"]
+
+GOAL_NAMES = {
+    "ielts":    {"uz": "🎓 IELTS/imtihon",     "ru": "🎓 IELTS/экзамен",     "en": "🎓 IELTS/Exam prep"},
+    "travel":   {"uz": "✈️ Sayohat",           "ru": "✈️ Путешествия",       "en": "✈️ Travel"},
+    "business": {"uz": "💼 Biznes",            "ru": "💼 Бизнес",            "en": "💼 Business"},
+    "culture":  {"uz": "🎭 Til va madaniyat",  "ru": "🎭 Язык и культура",   "en": "🎭 Language & culture"},
+    "general":  {"uz": "💬 Umumiy muloqot",    "ru": "💬 Общее общение",     "en": "💬 General conversation"},
+}
+
+def goal_name(code: str, lang: str = "en") -> str:
+    return GOAL_NAMES.get(code, {}).get(lang, code)
+
 
 # ─────────────────────────────────────────────────────────────
 # Languages users can pick as native/learning language

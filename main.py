@@ -31,7 +31,8 @@ from bot.handlers.admin      import admin_handler
 from bot.referral   import referral_handlers
 from bot.handlers.subscribe        import subscription_handlers
 from telegram.ext import CommandHandler 
-
+from bot.handlers.swipe import swipe_handlers
+from bot.handlers.broadcast import broadcast_handlers
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -43,6 +44,11 @@ logging.getLogger("telegram").setLevel(logging.WARNING)
 
 logger = logging.getLogger(__name__)
 
+async def _log_unhandled_callback(update, context):
+    logger.warning("UNHANDLED callback_data reached fallback: %s", update.callback_query.data)
+
+from telegram.ext import CallbackQueryHandler as _CQH
+
 
 def main() -> None:
     app = Application.builder().token(BOT_TOKEN).build()
@@ -50,6 +56,7 @@ def main() -> None:
     # 0. Priority relay guard — must win over any other catch-all
     #    MessageHandler whenever the sender is mid-chat.
     app.add_handler(priority_relay_handler(), group=-1)
+    app.add_handler(_CQH(_log_unhandled_callback), group=999)
 
     # 0b. Subscription "✅ Check" button — registered before any
     #     ConversationHandler so it's always reachable no matter what
@@ -74,12 +81,20 @@ def main() -> None:
     for h in matching_handlers():
         app.add_handler(h)
 
+    # 5b. Swipe / discovery feature
+    for h in swipe_handlers():
+        app.add_handler(h)
+
     # 6. In-chat controls + message relay (relay is last inside this list)
     for h in chat_handlers():
         app.add_handler(h)
 
     # 7. Settings
     for h in settings_handlers():
+        app.add_handler(h)
+
+    # Admin broadcast: /send — announces the swipe feature to all users
+    for h in broadcast_handlers():
         app.add_handler(h)
 
     # 8. Admin

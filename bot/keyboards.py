@@ -70,13 +70,20 @@ def interests_keyboard(lang: str, selected: set, prefix: str = "interest") -> In
     rows.append([InlineKeyboardButton(t("done_button", lang), callback_data=f"{prefix}_done")])
     return InlineKeyboardMarkup(rows)
 
-
 def main_menu_keyboard(lang: str) -> InlineKeyboardMarkup:
     rows = [
-        [InlineKeyboardButton(t("menu_find_partner", lang), callback_data="menu:find")],
-        [InlineKeyboardButton(t("menu_profile", lang), callback_data="menu:profile")],
-        [InlineKeyboardButton(t("menu_invite", lang), callback_data="menu:invite")],
-        [InlineKeyboardButton(t("menu_premium", lang), callback_data="menu:premium")],
+        [
+            InlineKeyboardButton(t("menu_find_partner", lang), callback_data="menu:find"),
+            InlineKeyboardButton(t("menu_discover", lang), callback_data="menu:discover"),
+        ],
+        [
+            InlineKeyboardButton(t("menu_matches", lang), callback_data="menu:matches"),
+            InlineKeyboardButton(t("menu_profile", lang), callback_data="menu:profile"),
+        ],
+        [
+            InlineKeyboardButton(t("menu_invite", lang), callback_data="menu:invite"),
+            InlineKeyboardButton(t("menu_premium", lang), callback_data="menu:premium"),
+        ],
         [InlineKeyboardButton(t("menu_settings", lang), callback_data="menu:settings")],
     ]
     return InlineKeyboardMarkup(rows)
@@ -89,6 +96,14 @@ def share_referral_keyboard(lang: str, share_url: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [[InlineKeyboardButton(t("share_with_friends_button", lang), url=share_url)]]
     )
+
+def broadcast_choice_keyboard() -> InlineKeyboardMarkup:
+    rows = [
+        [InlineKeyboardButton("📣 Send with announcement", callback_data="broadcast:full")],
+        [InlineKeyboardButton("🎯 Just anketa (no announcement)", callback_data="broadcast:anketa_only")],
+        [InlineKeyboardButton("🧪 Test — send to me only", callback_data="broadcast:test")],
+    ]
+    return InlineKeyboardMarkup(rows)
 
 
 def referral_success_keyboard(lang: str, share_url: str) -> InlineKeyboardMarkup:
@@ -192,4 +207,33 @@ def filters_interests_keyboard(lang: str, selected: set) -> InlineKeyboardMarkup
     if row:
         rows.append(row)
     rows.append([InlineKeyboardButton(t("done_button", lang), callback_data="filter_interest_done")])
+    return InlineKeyboardMarkup(rows)
+
+
+from bot.translations import GOAL_OPTIONS, goal_name  # add to imports at top
+
+def swipe_keyboard(lang: str, target_user_id: int, src: str = "deck") -> InlineKeyboardMarkup:
+    rows = [[
+        InlineKeyboardButton(t("pass_button", lang), callback_data=f"swipe:pass:{target_user_id}:{src}"),
+        InlineKeyboardButton(t("like_button", lang), callback_data=f"swipe:like:{target_user_id}:{src}"),
+    ]]
+    return InlineKeyboardMarkup(rows)
+
+
+def match_result_keyboard(lang: str, match_id: int, compact: bool = False) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(t("start_chatting_button", lang), callback_data=f"matchchat:start:{match_id}")]]
+    if not compact:
+        rows.append([InlineKeyboardButton(t("keep_discovering_button", lang), callback_data="menu:discover")])
+    return InlineKeyboardMarkup(rows)
+
+
+def goal_keyboard(lang: str, prefix: str = "goal") -> InlineKeyboardMarkup:
+    rows, row = [], []
+    for code in GOAL_OPTIONS:
+        row.append(InlineKeyboardButton(goal_name(code, lang), callback_data=f"{prefix}:{code}"))
+        if len(row) == 2:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
     return InlineKeyboardMarkup(rows)

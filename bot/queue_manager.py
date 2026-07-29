@@ -110,11 +110,10 @@ class MatchingEngine:
             return None
 
     # ---------------- Active chat management ----------------
-    async def start_chat(self, telegram_id_a: int, telegram_id_b: int, match_id: int) -> None:
-        async with self._lock:
-            self._active_chats[telegram_id_a] = {"partner_id": telegram_id_b, "match_id": match_id}
-            self._active_chats[telegram_id_b] = {"partner_id": telegram_id_a, "match_id": match_id}
-
+    async def start_chat(self, telegram_id_a: int, telegram_id_b: int, match_id, source: str = "queue") -> None:
+            async with self._lock:
+                self._active_chats[telegram_id_a] = {"partner_id": telegram_id_b, "match_id": match_id, "source": source}
+                self._active_chats[telegram_id_b] = {"partner_id": telegram_id_a, "match_id": match_id, "source": source}
     def get_chat(self, telegram_id: int) -> Optional[dict]:
         return self._active_chats.get(telegram_id)
 
