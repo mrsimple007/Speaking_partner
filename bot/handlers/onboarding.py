@@ -195,8 +195,21 @@ async def choose_level(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
         t("ask_gender", lang),
         reply_markup=keyboards.gender_keyboard(lang),
     )
-    return LEARNING_GOAL
+    # FIXED: this function shows the GENDER keyboard (ask_gender text +
+    # gender_keyboard), so it must return the GENDER state. It previously
+    # returned LEARNING_GOAL, which only registers a handler for "^goal:"
+    # callbacks — meaning every "gender:male" / "gender:female" tap had no
+    # matching handler in that state and fell through to the unhandled
+    # callback fallback (visible in logs as "UNHANDLED callback_data
+    # reached fallback: gender:male"). Users were stuck on this screen.
+    return GENDER
 
+# NOTE: choose_learning_goal is currently unreferenced by the active flow —
+# nothing shows a goal-selection keyboard anymore (choose_level jumps
+# straight to asking gender), so this function and the LEARNING_GOAL state
+# entry in build_onboarding_conversation() are dead code. Left in place in
+# case the "learning goal" step is meant to be reintroduced later; safe to
+# delete both (the function and the LEARNING_GOAL entry in `states`) if not.
 async def choose_learning_goal(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     await query.answer()
