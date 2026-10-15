@@ -179,6 +179,8 @@ def settings_keyboard(lang: str, premium: bool = False) -> InlineKeyboardMarkup:
 
 
 def filters_gender_keyboard(lang: str, current: str = None) -> InlineKeyboardMarkup:
+    current = None if current in (None, "", "any") else current
+
     def label(key, text_key):
         prefix = "✅ " if current == key else ""
         return prefix + t(text_key, lang)

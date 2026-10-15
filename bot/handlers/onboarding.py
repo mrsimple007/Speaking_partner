@@ -16,6 +16,29 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+
+import random
+
+import random
+from bot.translations import INTEREST_NAMES
+
+RANDOM_GENDERS = ["male", "female"]   # matches gender_keyboard: "male" / "female"
+INTEREST_CODES = list(INTEREST_NAMES.keys())
+
+INTEREST_CODES = [
+    "music", "movies", "sports", "travel", "gaming",
+    "books", "food", "technology", "art", "science",
+]  # <-- replace with your real interest codes
+
+
+def _random_gender() -> str:
+    return random.choice(RANDOM_GENDERS)
+
+
+def _random_interests(min_n: int = 2, max_n: int = 4) -> set:
+    n = random.randint(min_n, max_n)
+    return set(random.sample(INTEREST_CODES, min(n, len(INTEREST_CODES))))
+
 # Conversation states
 # states
 CHOOSING_UI_LANG, NATIVE_LANG, LEARNING_LANG, LEVEL, LEARNING_GOAL, GENDER, INTERESTS = range(7)
@@ -188,28 +211,16 @@ async def choose_level(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
     query = update.callback_query
     await query.answer()
     lang  = context.user_data.get("ui_language", "en")
-    level = query.data.split(":")[1]
-    context.user_data["level"] = level
+    context.user_data["level"] = query.data.split(":")[1]
 
-    await query.edit_message_text(
-        t("ask_gender", lang),
-        reply_markup=keyboards.gender_keyboard(lang),
-    )
-    # FIXED: this function shows the GENDER keyboard (ask_gender text +
-    # gender_keyboard), so it must return the GENDER state. It previously
-    # returned LEARNING_GOAL, which only registers a handler for "^goal:"
-    # callbacks — meaning every "gender:male" / "gender:female" tap had no
-    # matching handler in that state and fell through to the unhandled
-    # callback fallback (visible in logs as "UNHANDLED callback_data
-    # reached fallback: gender:male"). Users were stuck on this screen.
-    return GENDER
+    # Gender + interests are assigned silently so onboarding ends here.
+    context.user_data["gender"] = _random_gender()
+    context.user_data["interests_selected"] = _random_interests()
 
-# NOTE: choose_learning_goal is currently unreferenced by the active flow —
-# nothing shows a goal-selection keyboard anymore (choose_level jumps
-# straight to asking gender), so this function and the LEARNING_GOAL state
-# entry in build_onboarding_conversation() are dead code. Left in place in
-# case the "learning goal" step is meant to be reintroduced later; safe to
-# delete both (the function and the LEARNING_GOAL entry in `states`) if not.
+    return await _complete_onboarding(update, context, lang)
+
+
+
 async def choose_learning_goal(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     await query.answer()
@@ -291,10 +302,9 @@ async def _resolve_referral(context: ContextTypes.DEFAULT_TYPE, new_user: dict) 
         logger.exception("Failed to resolve/record referral code=%s", code)
 
 
-async def finish_interests(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    query       = update.callback_query
-    await query.answer()
-    lang        = context.user_data.get("ui_language", "en")
+async def _complete_onboarding(update: Update, context: ContextTypes.DEFAULT_TYPE, lang: str) -> int:
+    """Saves everything, resolves referral, shows the main menu."""
+    query = update.callback_query
     telegram_id = update.effective_user.id
 
     user = await db.update_user_async(
@@ -309,16 +319,19 @@ async def finish_interests(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             "status":            "idle",
         },
     )
-    await db.set_user_interests_async(user["id"], list(context.user_data.get("interests_selected", set())))
+    await db.set_user_interests_async(
+        user["id"], list(context.user_data.get("interests_selected", set()))
+    )
     await _resolve_referral(context, user)
 
     logger.info(
-        "Onboarding completed: telegram_id=%s native=%s learning=%s level=%s",
+        "Onboarding completed: telegram_id=%s native=%s learning=%s level=%s gender=%s interests=%s",
         telegram_id,
         context.user_data.get("native_language"),
         context.user_data.get("learning_language"),
         context.user_data.get("level"),
-        context.user_data.get("learning_goal"),
+        context.user_data.get("gender"),
+        context.user_data.get("interests_selected"),
     )
 
     await query.edit_message_text(t("interests_saved", lang))
@@ -326,6 +339,13 @@ async def finish_interests(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     from bot.handlers.menu import show_main_menu
     await show_main_menu(update, context, lang)
     return ConversationHandler.END
+
+
+async def finish_interests(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    await query.answer()
+    lang = context.user_data.get("ui_language", "en")
+    return await _complete_onboarding(update, context, lang)
 
 
 # ───────────────────────────────────────────────────────────────
