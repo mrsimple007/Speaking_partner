@@ -19,7 +19,7 @@ TRANSLATIONS = {
         "en": "🎉 Welcome to LingoMatch!\n\nLet's find you the perfect language exchange partner 🤝\nJust answer a few quick questions — it'll take about a minute ⏱",
     },
     "ask_native_language": {
-        "uz": "🗣 1-qadam: Sizning ona tilingiz qaysi?\n\nBu bizga sizni to'g'ri partner bilan bog'lashga yordam beradi.",
+        "uz": "🗣 1-qadam: Sizning ona tilingiz qaysi? Bu o'zingizning tilingiz, o'rganayotgan til emas. \n\nBu bizga sizni to'g'ri partner bilan bog'lashga yordam beradi.",
         "ru": "🗣 Шаг 1: Какой язык для вас родной?\n\nЭто поможет нам подобрать вам подходящего собеседника.",
         "en": "🗣 Step 1: What's your native language?\n\nThis helps us match you with the right partner.",
     },

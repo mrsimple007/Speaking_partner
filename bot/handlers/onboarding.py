@@ -122,7 +122,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     # Brand-new user → show language picker and notify admins
     is_new = user is None
     await update.message.reply_text(
-        "Tilni tanlang / Выберите язык / Choose language:",
+        "Botning ishlash tilini tanlang / Выберите язык бота / Choose language of the bot:",
         reply_markup=keyboards.ui_language_keyboard(),
     )
 
