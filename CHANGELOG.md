@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added — localized command menu
+- The bot registers its "/" command list at startup in English (default), Uzbek and Russian (`bot/commands.py`). No BotFather `/setcommands` needed.
+
 ### Added — AI partner, topics, weekly stats, speaking club
 - 🤖 AI speaking partner (Gemini, text): offered after 30 s of searching and from the main menu; replies in the learning language at the user's level with ✏️ corrections. Free users: 15 AI messages/day; Premium unlimited. Message text is never stored.
 - 💡 Topic cards in human and AI chats, written by Gemini in the learning language at the user's level, with a built-in fallback list.

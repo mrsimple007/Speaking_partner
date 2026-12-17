@@ -83,6 +83,9 @@ async def _maintenance_tick(context) -> None:
 async def _post_init(app) -> None:
     logger.info("AI partner: %s (model=%s)", "enabled" if config.AI_ENABLED else "disabled — GEMINI_API_KEY not set",
                 config.GEMINI_MODEL)
+    from bot.commands import register_commands
+    registered = await register_commands(app.bot)
+    logger.info("Registered %s/3 command lists (en default, uz, ru)", registered)
     if not config.NOTIFICATION_ADMIN_IDS:
         logger.warning("No NOTIFICATION_ADMIN_IDS / ADMIN_IDS set: card payment requests will reach nobody")
     try:
