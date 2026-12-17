@@ -11,6 +11,7 @@
 - Admin stats show confirmed revenue per currency (was always 0).
 - Delete account works (requires migration `001_user_delete_cascade.sql`) and reports failures.
 - Chats close when the partner has blocked the bot.
+- `sql/supabase_schema.sql` runs again (invalid `#` comment) and now creates every column/table the code uses (`lingo_referrals`, referral/filter/name columns), with delete rules matching migration 001 and RLS on all tables.
 
 ### Security
 - Starting a chat from a swipe match now requires being a participant of that match (forged `matchchat:start` callbacks could open a chat with any user). Searching/banned partners can't be pulled into a chat; chat start is atomic.

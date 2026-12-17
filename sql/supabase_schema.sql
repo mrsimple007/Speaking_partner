@@ -1,5 +1,11 @@
 -- ============================================================
 -- LangBridge MVP — Supabase / PostgreSQL schema
+--
+-- Safe to run on a fresh project or re-run on an existing one
+-- (everything is "if not exists" / "on conflict do nothing").
+-- On an EXISTING database, also run sql/migrations/*.sql in order:
+-- "create table if not exists" does not change foreign keys of tables
+-- that already exist.
 -- ============================================================
 
 create extension if not exists "uuid-ossp";
@@ -67,8 +73,8 @@ create table if not exists lingo_user_interests (
 -- ------------------------------------------------------------
 create table if not exists lingo_matches (
     id          bigserial primary key,
-    user1_id    bigint not null references lingo_users(id),
-    user2_id    bigint not null references lingo_users(id),
+    user1_id    bigint not null references lingo_users(id) on delete cascade,
+    user2_id    bigint not null references lingo_users(id) on delete cascade,
     started_at  timestamptz not null default now(),
     ended_at    timestamptz,
     duration_seconds integer,
@@ -85,7 +91,7 @@ create index if not exists idx_lingo_matches_active on lingo_matches(ended_at) w
 create table if not exists lingo_messages (
     id          bigserial primary key,
     match_id    bigint not null references lingo_matches(id) on delete cascade,
-    sender_id   bigint not null references lingo_users(id),
+    sender_id   bigint not null references lingo_users(id) on delete cascade,
     created_at  timestamptz not null default now()
 );
 
@@ -96,9 +102,9 @@ create index if not exists idx_lingo_messages_match on lingo_messages(match_id);
 -- ------------------------------------------------------------
 create table if not exists lingo_reports (
     id          bigserial primary key,
-    match_id    bigint references lingo_matches(id),
-    reporter_id bigint not null references lingo_users(id),
-    reported_id bigint not null references lingo_users(id),
+    match_id    bigint references lingo_matches(id) on delete set null,
+    reporter_id bigint not null references lingo_users(id) on delete cascade,
+    reported_id bigint not null references lingo_users(id) on delete cascade,
     reason      text not null, -- 'spam' | 'advertising' | 'harassment' | 'inappropriate_language' | 'other'
     comment     text,
     created_at  timestamptz not null default now()
@@ -111,7 +117,7 @@ create index if not exists idx_lingo_reports_reported on lingo_reports(reported_
 -- ------------------------------------------------------------
 create table if not exists lingo_payments (
     id              bigserial primary key,
-    user_id         bigint not null references lingo_users(id),
+    user_id         bigint references lingo_users(id) on delete set null, -- kept for revenue history
     method          text not null,        -- 'telegram_stars' | 'manual_transfer'
     amount          numeric,              -- stars amount or UZS/whatever currency amount
     currency        text,                 -- 'XTR' for stars, 'UZS' for manual
@@ -154,10 +160,36 @@ alter table lingo_payments enable row level security;
 
 
 
-# SWIPE 
+-- ------------------------------------------------------------
+-- USER COLUMNS ADDED AFTER THE MVP (used by the bot code)
+-- ------------------------------------------------------------
+alter table lingo_users add column if not exists first_name       text default '';
+alter table lingo_users add column if not exists last_name        text default '';
+alter table lingo_users add column if not exists username         text default '';
+alter table lingo_users add column if not exists learning_goal    text default 'general';
+alter table lingo_users add column if not exists filter_gender    text;          -- premium filter: 'male' | 'female' | null = any
+alter table lingo_users add column if not exists filter_interests text[] not null default '{}';  -- premium filter: interest codes
+alter table lingo_users add column if not exists referral_code    text unique;   -- generated lazily on first /invite
+alter table lingo_users add column if not exists referral_count   integer not null default 0;
 
-alter table lingo_users add column if not exists learning_goal text default 'general';
+create index if not exists idx_lingo_users_referral_count
+    on lingo_users(referral_count desc) where referral_count > 0;
 
+-- ------------------------------------------------------------
+-- REFERRALS (one row per referred user)
+-- ------------------------------------------------------------
+create table if not exists lingo_referrals (
+    id          bigserial primary key,
+    referrer_id bigint not null references lingo_users(id) on delete cascade,
+    referred_id bigint not null unique references lingo_users(id) on delete cascade,
+    created_at  timestamptz not null default now()
+);
+
+create index if not exists idx_lingo_referrals_referrer on lingo_referrals(referrer_id);
+
+-- ------------------------------------------------------------
+-- SWIPES / DISCOVERY
+-- ------------------------------------------------------------
 create table if not exists lingo_swipes (
   id bigserial primary key,
   swiper_id bigint references lingo_users(id) on delete cascade,
@@ -174,3 +206,13 @@ create table if not exists lingo_swipe_matches (
   created_at timestamptz default now(),
   unique (user1_id, user2_id)
 );
+
+-- ------------------------------------------------------------
+-- Row Level Security for the later tables (same policy as above:
+-- no public policies, only the service_role key can read/write)
+-- ------------------------------------------------------------
+alter table lingo_interests      enable row level security;
+alter table lingo_user_interests enable row level security;
+alter table lingo_referrals      enable row level security;
+alter table lingo_swipes         enable row level security;
+alter table lingo_swipe_matches  enable row level security;
