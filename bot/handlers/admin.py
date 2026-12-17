@@ -13,6 +13,7 @@ from telegram.ext import ContextTypes, CommandHandler
 from bot import db, config, keyboards
 from bot.bans import banned_cache
 from bot.queue_manager import engine
+from bot.ai_partner import ai_sessions
 from bot.translations import t
 
 import logging
@@ -97,6 +98,7 @@ async def admin_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             f"Reports today: {stats.get('reports_today', 0)}",
             f"Queue size now: {len(engine._queue)}",
             f"Active chats now: {len(engine._active_chats) // 2}",
+            f"AI chats now: {len(ai_sessions)}",
             f"Banned users: {len(banned_cache)}",
             "",
             "💰 Confirmed payments:",

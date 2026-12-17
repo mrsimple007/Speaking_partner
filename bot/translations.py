@@ -158,6 +158,176 @@ TRANSLATIONS = {
         "ru": "⚠️ Это совпадение не найдено или больше недоступно.",
         "en": "⚠️ This match wasn't found or is no longer available.",
     },
+    "menu_ai_partner": {
+        "uz": "🤖 AI suhbatdosh",
+        "ru": "🤖 ИИ-собеседник",
+        "en": "🤖 AI partner",
+    },
+    "menu_community": {
+        "uz": "👥 Suhbat klubi",
+        "ru": "👥 Разговорный клуб",
+        "en": "👥 Speaking club",
+    },
+    "searching_ai_hint": {
+        "uz": "🤖 Qidiruv cho'zilsa, AI suhbatdosh bilan mashq qilishni taklif qilamiz.",
+        "ru": "🤖 Если поиск затянется, предложим попрактиковаться с ИИ-собеседником.",
+        "en": "🤖 If it takes a while, we'll offer you an AI partner to practise with.",
+    },
+    "ai_offer": {
+        "uz": "⏳ Qidiruv odatdagidan biroz uzoqroq davom etyapti.\n\nHoziroq mashq qilmoqchimisiz? 🤖 AI suhbatdosh darajangizga mos gaplashadi va xatolaringizni muloyimlik bilan to'g'irlaydi.\n\n🗣 {language} · {level}\n\nJonli partner qidirishga istalgan vaqtda qaytishingiz mumkin.",
+        "ru": "⏳ Поиск занимает чуть больше времени, чем обычно.\n\nХотите попрактиковаться прямо сейчас? 🤖 ИИ-собеседник подстроится под ваш уровень и мягко исправит ошибки.\n\n🗣 {language} · {level}\n\nВернуться к поиску живого партнёра можно в любой момент.",
+        "en": "⏳ It's taking a little longer than usual.\n\nWant to practise right now? 🤖 The AI partner talks at your level and gently corrects your mistakes.\n\n🗣 {language} · {level}\n\nYou can go back to finding a real partner any time.",
+    },
+    "ai_button_start": {
+        "uz": "🤖 AI bilan mashq",
+        "ru": "🤖 Практика с ИИ",
+        "en": "🤖 Practise with AI",
+    },
+    "ai_button_topic": {
+        "uz": "💡 Mavzu",
+        "ru": "💡 Тема",
+        "en": "💡 Topic",
+    },
+    "ai_button_human": {
+        "uz": "🔍 Odam topish",
+        "ru": "🔍 Найти человека",
+        "en": "🔍 Find a person",
+    },
+    "ai_button_end": {
+        "uz": "⏹ Tugatish",
+        "ru": "⏹ Завершить",
+        "en": "⏹ End",
+    },
+    "ai_intro": {
+        "uz": "🤖 AI bilan mashq boshlandi!\n\n🗣 {language} · {level}\n\n• Shunchaki yozing — AI javob beradi va ✏️ xatolarni to'g'irlaydi\n• 💡 Mavzu — nima haqida gaplashishni taklif qiladi\n• 🔍 Odam topish — jonli partnerga o'tish\n• ⏹ Tugatish — mashqni yakunlash",
+        "ru": "🤖 Практика с ИИ началась!\n\n🗣 {language} · {level}\n\n• Просто пишите — ИИ ответит и покажет ✏️ исправления\n• 💡 Тема — подскажет, о чём поговорить\n• 🔍 Найти человека — перейти к живому партнёру\n• ⏹ Завершить — закончить практику",
+        "en": "🤖 AI practice started!\n\n🗣 {language} · {level}\n\n• Just write — the AI replies and shows ✏️ corrections\n• 💡 Topic — get something to talk about\n• 🔍 Find a person — switch to a real partner\n• ⏹ End — finish practice",
+    },
+    "ai_free_left": {
+        "uz": "🎁 Bugun qolgan bepul AI xabarlar: {remaining}",
+        "ru": "🎁 Бесплатных сообщений ИИ на сегодня: {remaining}",
+        "en": "🎁 Free AI messages left today: {remaining}",
+    },
+    "ai_unlimited": {
+        "uz": "💎 Premium: AI bilan cheksiz mashq.",
+        "ru": "💎 Premium: безлимитная практика с ИИ.",
+        "en": "💎 Premium: unlimited AI practice.",
+    },
+    "ai_already": {
+        "uz": "🤖 Siz allaqachon AI bilan mashq qilyapsiz — shunchaki xabar yozing!",
+        "ru": "🤖 Вы уже практикуетесь с ИИ — просто напишите сообщение!",
+        "en": "🤖 You're already practising with AI — just write a message!",
+    },
+    "ai_text_only": {
+        "uz": "✍️ AI suhbatdosh faqat matnni tushunadi — javobingizni yozib yuboring.",
+        "ru": "✍️ ИИ-собеседник понимает только текст — пожалуйста, напишите ответ.",
+        "en": "✍️ The AI partner understands text only — please type your answer.",
+    },
+    "ai_too_long": {
+        "uz": "✂️ Biroz uzun — iltimos, {max} belgidan oshirmang.",
+        "ru": "✂️ Слишком длинно — пожалуйста, не больше {max} символов.",
+        "en": "✂️ That's a bit long — please keep messages under {max} characters.",
+    },
+    "ai_error": {
+        "uz": "😕 AI suhbatdosh hozir javob bermadi. Birozdan keyin qayta urinib ko'ring.",
+        "ru": "😕 ИИ-собеседник сейчас не ответил. Попробуйте ещё раз через минуту.",
+        "en": "😕 The AI partner didn't answer this time. Please try again in a moment.",
+    },
+    "ai_unavailable": {
+        "uz": "🤖 AI suhbatdosh hozircha mavjud emas.",
+        "ru": "🤖 ИИ-собеседник сейчас недоступен.",
+        "en": "🤖 The AI partner isn't available right now.",
+    },
+    "ai_limit_reached": {
+        "uz": "🌙 Bugungi {limit} ta bepul AI xabar tugadi.\n\nErtaga yana yangilanadi — yoki cheksiz mashq uchun 💎 Premium oling. Jonli partner esa bir bosishda!",
+        "ru": "🌙 Вы использовали все {limit} бесплатных сообщений ИИ на сегодня.\n\nЗавтра лимит обновится — или оформите 💎 Premium для безлимитной практики. А живой партнёр всегда в одном нажатии!",
+        "en": "🌙 You've used all {limit} free AI messages for today.\n\nThey refresh tomorrow — or get 💎 Premium for unlimited AI practice. A real partner is also just a tap away!",
+    },
+    "ai_ended": {
+        "uz": "👋 AI bilan mashq tugadi — {count} ta xabar yubordingiz. Zo'r!\n\nJonli suhbatga tayyormisiz?",
+        "ru": "👋 Практика с ИИ завершена — вы отправили сообщений: {count}. Отличная работа!\n\nГотовы к живому разговору?",
+        "en": "👋 AI practice finished — you sent {count} messages. Nice work!\n\nReady for a real conversation?",
+    },
+    "ai_idle_ended": {
+        "uz": "💤 AI suhbat 30 daqiqa xabarsiz qolgani uchun yopildi. Istalgan vaqtda yangisini boshlang!",
+        "ru": "💤 Чат с ИИ закрыт после 30 минут без сообщений. Начните новый в любой момент!",
+        "en": "💤 Your AI chat was closed after 30 minutes without messages. Start a new one any time!",
+    },
+    "partner_found_tip": {
+        "uz": "💡 Nima deyishni bilmayapsizmi? «Mavzu» tugmasini bosing — savol taklif qilamiz.",
+        "ru": "💡 Не знаете, с чего начать? Нажмите «Тема» — подскажем вопрос.",
+        "en": "💡 Not sure what to say? Tap «Topic» for a conversation starter.",
+    },
+    "topic_card": {
+        "uz": "💡 Mavzu kartasi\n\n{topic}\n\nNavbat bilan javob bering — noto'g'ri javob yo'q 🙂",
+        "ru": "💡 Карточка с темой\n\n{topic}\n\nОтвечайте по очереди — неправильных ответов нет 🙂",
+        "en": "💡 Topic card\n\n{topic}\n\nTake turns answering — there are no wrong answers 🙂",
+    },
+    "topic_card_from_partner": {
+        "uz": "💡 Partneringiz mavzu tanladi:\n\n{topic}",
+        "ru": "💡 Партнёр предложил тему:\n\n{topic}",
+        "en": "💡 Your partner picked a topic:\n\n{topic}",
+    },
+    "topic_cooldown": {
+        "uz": "⏳ Bir lahza — keyingi mavzu bir necha soniyadan so'ng.",
+        "ru": "⏳ Секунду — следующая тема через несколько секунд.",
+        "en": "⏳ One moment — next topic in a few seconds.",
+    },
+    "topic_not_in_chat": {
+        "uz": "💡 Mavzular suhbat paytida ishlaydi. Avval partner toping yoki AI bilan mashq boshlang!",
+        "ru": "💡 Темы доступны во время чата. Сначала найдите партнёра или начните практику с ИИ!",
+        "en": "💡 Topics are for chats. Find a partner or start AI practice first!",
+    },
+    "stats_caption": {
+        "uz": "📊 LingoMatch'dagi haftangiz\n\n🗣 Suhbat daqiqalari: {minutes}\n🤝 Suhbatdoshlar: {chats}\n💬 Xabarlar: {messages}\n🤖 AI bilan xabarlar: {ai}\n🔥 Ketma-ket kunlar: {streak}\n\n{cheer}",
+        "ru": "📊 Ваша неделя в LingoMatch\n\n🗣 Минут общения: {minutes}\n🤝 Собеседников: {chats}\n💬 Сообщений: {messages}\n🤖 Сообщений с ИИ: {ai}\n🔥 Дней подряд: {streak}\n\n{cheer}",
+        "en": "📊 Your week on LingoMatch\n\n🗣 Minutes speaking: {minutes}\n🤝 Partners met: {chats}\n💬 Messages: {messages}\n🤖 AI practice messages: {ai}\n🔥 Day streak: {streak}\n\n{cheer}",
+    },
+    "stats_cheer_streak": {
+        "uz": "Zo'r ketyapsiz — ketma-ketlikni uzmang! 🔥",
+        "ru": "Отличный темп — не прерывайте серию! 🔥",
+        "en": "You're on a roll — don't break the streak! 🔥",
+    },
+    "stats_cheer_default": {
+        "uz": "Har bir suhbat muhim. Bu hafta kuniga bitta qisqa suhbat qilib ko'ring 💪",
+        "ru": "Каждый разговор важен. Попробуйте один короткий чат в день на этой неделе 💪",
+        "en": "Every chat counts. Try one short conversation a day this week 💪",
+    },
+    "stats_empty": {
+        "uz": "📊 Bu hafta hali mashq qilinmadi.\n\nKetma-ketlikni boshlash uchun bitta qisqa suhbat kifoya — oldinga! 🚀",
+        "ru": "📊 На этой неделе пока нет практики.\n\nОдного короткого чата хватит, чтобы начать серию — вперёд! 🚀",
+        "en": "📊 No practice yet this week.\n\nOne short chat is enough to start your streak — let's go! 🚀",
+    },
+    "stats_button_off": {
+        "uz": "🔕 Haftalik statistikani o'chirish",
+        "ru": "🔕 Не присылать статистику",
+        "en": "🔕 Stop weekly stats",
+    },
+    "stats_button_on": {
+        "uz": "🔔 Haftalik statistikani yoqish",
+        "ru": "🔔 Включить еженедельную статистику",
+        "en": "🔔 Turn weekly stats on",
+    },
+    "stats_off_done": {
+        "uz": "🔕 Haftalik statistika o'chirildi. /stats orqali istalgan vaqtda ko'rishingiz yoki qayta yoqishingiz mumkin.",
+        "ru": "🔕 Еженедельная статистика отключена. Команда /stats покажет её и позволит включить снова.",
+        "en": "🔕 Weekly stats are off. Use /stats any time to see them or turn them back on.",
+    },
+    "stats_on_done": {
+        "uz": "🔔 Haftalik statistika yoqildi. Yakshanbada ko'rishguncha!",
+        "ru": "🔔 Еженедельная статистика включена. До воскресенья!",
+        "en": "🔔 Weekly stats are on. See you on Sunday!",
+    },
+    "community_announcement": {
+        "uz": "👥 LingoMatch suhbat klubiga qo'shiling!\n\nGuruhimizda suhbatdosh topishingiz, maslahatlar bilan bo'lishishingiz va birga mashq qilishingiz mumkin.\n\nQo'shilish uchun pastdagi tugmani bosing 👇",
+        "ru": "👥 Вступайте в разговорный клуб LingoMatch!\n\nВ нашей группе можно найти собеседников, делиться советами и практиковаться вместе.\n\nНажмите кнопку ниже, чтобы вступить 👇",
+        "en": "👥 Join the LingoMatch Speaking Club!\n\nIn our group you can find speaking partners, share tips and practise together.\n\nTap below to join 👇",
+    },
+    "community_join_button": {
+        "uz": "👥 Klubga qo'shilish",
+        "ru": "👥 Вступить в клуб",
+        "en": "👥 Join the club",
+    },
     "delete_failed": {
         "uz": "⚠️ Akkauntni o'chirib bo'lmadi. Iltimos, keyinroq qayta urinib ko'ring.",
         "ru": "⚠️ Не удалось удалить аккаунт. Попробуйте позже.",

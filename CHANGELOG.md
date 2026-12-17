@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Added — AI partner, topics, weekly stats, speaking club
+- 🤖 AI speaking partner (Gemini, text): offered after 30 s of searching and from the main menu; replies in the learning language at the user's level with ✏️ corrections. Free users: 15 AI messages/day; Premium unlimited. Message text is never stored.
+- 💡 Topic cards in human and AI chats, written by Gemini in the learning language at the user's level, with a built-in fallback list.
+- 📊 Weekly stats image card (Sundays 19:00 Tashkent) and `/stats`, with opt-out.
+- 🎉 "You're all set" image card after onboarding.
+- 👥 Speaking-club button in the menu and a club announcement option in `/send` (`COMMUNITY_GROUP_URL`).
+- Migration `002_ai_usage_weekly_stats.sql`.
+
+### Changed
+- With AI enabled, long waits get the AI offer instead of being paired with anyone after 45 s.
+- Friendlier searching / partner-found texts (topic tip, AI hint).
+
 ### Fixed
 - Card payments: admins are notified again (`NOTIFICATION_ADMIN_IDS` was undefined); user-supplied text is HTML-escaped in admin messages.
 - Premium now expires at `premium_until`; renewals stack on remaining time.

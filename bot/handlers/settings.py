@@ -62,7 +62,9 @@ async def confirm_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     lang = user.get("ui_language", "en") if user else "en"
 
     from bot.queue_manager import engine
+    from bot.handlers.ai_chat import end_ai_session
     await engine.remove_from_queue(telegram_id)
+    await end_ai_session(telegram_id)
     chat_info = await engine.end_chat(telegram_id)
     if chat_info:
         partner_id = chat_info["partner_id"]

@@ -68,6 +68,29 @@ async def _send_anketa(context: ContextTypes.DEFAULT_TYPE, user: dict) -> bool:
     return False
 
 
+async def _community_worker(context: ContextTypes.DEFAULT_TYPE, admin_chat_id: int,
+                            target_users: list) -> None:
+    sent = failed = 0
+    for u in target_users:
+        lang = u.get("ui_language") or "en"
+        try:
+            await context.bot.send_message(
+                chat_id=u["telegram_id"],
+                text=t("community_announcement", lang),
+                reply_markup=keyboards.community_keyboard(lang),
+            )
+            sent += 1
+        except Exception:
+            failed += 1
+        await asyncio.sleep(SEND_DELAY_SECONDS)
+    summary = f"👥 Club announcement done\n\n📨 Sent: {sent}\n❌ Failed: {failed}"
+    logger.info(summary.replace("\n", " | "))
+    try:
+        await context.bot.send_message(chat_id=admin_chat_id, text=summary)
+    except Exception:
+        logger.exception("Failed to send club summary to admin_chat_id=%s", admin_chat_id)
+
+
 async def _broadcast_worker(context: ContextTypes.DEFAULT_TYPE, admin_chat_id: int,
                              mode: str, target_users: list) -> None:
     logger.info("Broadcast worker starting: mode=%s target_count=%s", mode, len(target_users))
@@ -137,7 +160,7 @@ async def broadcast_choice_handler(update: Update, context: ContextTypes.DEFAULT
             pass
         return
 
-    mode = query.data.split(":")[1]  # "full" | "anketa_only" | "test"
+    mode = query.data.split(":")[1]  # full | anketa_only | test | community | community_test
     try:
         await query.answer()
     except Exception:
@@ -148,15 +171,19 @@ async def broadcast_choice_handler(update: Update, context: ContextTypes.DEFAULT
     except Exception:
         pass
 
-    if mode == "test":
+    if mode in ("community", "community_test") and not config.COMMUNITY_GROUP_URL:
+        await query.message.reply_text("⚠️ COMMUNITY_GROUP_URL is not set.")
+        return
+
+    if mode in ("test", "community_test"):
         admin_user = await db.get_user_by_telegram_id_async(telegram_id)
         if not admin_user:
             await query.message.reply_text("⚠️ Couldn't find your own user record — have you run /start?")
             return
         target_users = [admin_user]
     else:
-        res = db.supabase.table("lingo_users").select("*").neq("learning_language", "").execute()
-        target_users = res.data or []
+        # Paged: a plain select silently stops at 1000 rows.
+        target_users = await db.get_onboarded_users_for_broadcast_async()
 
     logger.info(
         "Admin telegram_id=%s triggered broadcast mode=%s target_count=%s",
@@ -165,11 +192,17 @@ async def broadcast_choice_handler(update: Update, context: ContextTypes.DEFAULT
 
     # Fire-and-forget: don't block the bot's event loop while
     # potentially hundreds of sends go out.
-    asyncio.create_task(_broadcast_worker(context, telegram_id, mode, target_users))
+    if mode.startswith("community"):
+        context.application.create_task(_community_worker(context, telegram_id, target_users))
+    else:
+        context.application.create_task(_broadcast_worker(context, telegram_id, mode, target_users))
 
 
 def broadcast_handlers() -> list:
     return [
         CommandHandler("send", send_command),
-        CallbackQueryHandler(broadcast_choice_handler, pattern=r"^broadcast:(full|anketa_only|test)$"),
+        CallbackQueryHandler(
+            broadcast_choice_handler,
+            pattern=r"^broadcast:(full|anketa_only|test|community|community_test)$",
+        ),
     ]

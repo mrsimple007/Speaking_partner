@@ -330,10 +330,28 @@ async def _complete_onboarding(update: Update, context: ContextTypes.DEFAULT_TYP
     )
 
     await query.edit_message_text(t("interests_saved", lang))
+    await _send_welcome_card(query, context, lang)
 
     from bot.handlers.menu import show_main_menu
     await show_main_menu(update, context, lang)
     return ConversationHandler.END
+
+
+async def _send_welcome_card(query, context, lang: str) -> None:
+    """Branded 'You're all set' image. Best-effort: never blocks onboarding."""
+    try:
+        import asyncio
+        from bot.cards import render_welcome_card
+        from bot.translations import language_name
+        level = context.user_data.get("level") or "-"
+        level_label = t("level_native", lang) if level == "native" else level
+        png = await asyncio.to_thread(
+            render_welcome_card, lang,
+            language_name(context.user_data.get("learning_language") or "", lang), level_label,
+        )
+        await query.message.reply_photo(photo=png)
+    except Exception:
+        logger.exception("Welcome card failed")
 
 
 async def finish_interests(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:

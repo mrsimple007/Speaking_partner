@@ -208,6 +208,22 @@ create table if not exists lingo_swipe_matches (
 );
 
 -- ------------------------------------------------------------
+-- AI PARTNER USAGE + WEEKLY STATS (see migration 002)
+-- ------------------------------------------------------------
+create table if not exists lingo_ai_usage (
+    user_id  bigint  not null references lingo_users(id) on delete cascade,
+    day      date    not null,              -- Tashkent date
+    messages integer not null default 0 check (messages >= 0),  -- counts only, no text
+    primary key (user_id, day)
+);
+create index if not exists idx_lingo_ai_usage_day on lingo_ai_usage(day);
+
+alter table lingo_users add column if not exists weekly_stats_enabled boolean not null default true;
+
+create index if not exists idx_lingo_matches_started_at  on lingo_matches(started_at);
+create index if not exists idx_lingo_messages_created_at on lingo_messages(created_at);
+
+-- ------------------------------------------------------------
 -- Row Level Security for the later tables (same policy as above:
 -- no public policies, only the service_role key can read/write)
 -- ------------------------------------------------------------
@@ -216,3 +232,4 @@ alter table lingo_user_interests enable row level security;
 alter table lingo_referrals      enable row level security;
 alter table lingo_swipes         enable row level security;
 alter table lingo_swipe_matches  enable row level security;
+alter table lingo_ai_usage       enable row level security;

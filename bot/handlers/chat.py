@@ -33,6 +33,11 @@ async def relay_priority_guard(update: Update, context: ContextTypes.DEFAULT_TYP
     and let normal handler resolution continue as before.
     """
     telegram_id = update.effective_user.id
+    from bot.ai_partner import ai_sessions
+    if ai_sessions.has(telegram_id):
+        from bot.handlers.ai_chat import handle_ai_message
+        await handle_ai_message(update, context)
+        raise ApplicationHandlerStop
     if engine.is_in_chat(telegram_id):
         await relay_message(update, context)
         raise ApplicationHandlerStop
@@ -57,6 +62,15 @@ async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     telegram_id = update.effective_user.id
     user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en") if user else "en"
+
+    from bot.handlers.ai_chat import end_ai_session
+    ai_session = await end_ai_session(telegram_id)
+    if ai_session:
+        await update.message.reply_text(
+            t("ai_ended", lang, count=ai_session.messages_sent),
+            reply_markup=keyboards.find_and_settings_keyboard(lang),
+        )
+        return
 
     chat_info = await engine.end_chat(telegram_id)
     if not chat_info:
@@ -251,6 +265,7 @@ async def next_partner(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
     await query.edit_message_reply_markup(reply_markup=None)
     await query.message.reply_text(t("searching_new_partner", lang))
+    from bot.handlers.matching import searching_text
 
     # Re-queue this user immediately
     await db.set_status_async(telegram_id, "searching")
@@ -262,7 +277,7 @@ async def next_partner(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         await _create_match_and_notify(context, user, partner_user)
     else:
         await query.message.reply_text(
-            t("searching", lang), reply_markup=keyboards.cancel_search_keyboard(lang)
+            searching_text(lang), reply_markup=keyboards.cancel_search_keyboard(lang)
         )
 
 

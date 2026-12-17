@@ -1,5 +1,7 @@
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
+from bot import config
+
 from bot.translations import (
     t,
     LANGUAGE_OPTIONS,
@@ -86,7 +88,56 @@ def main_menu_keyboard(lang: str) -> InlineKeyboardMarkup:
         ],
         [InlineKeyboardButton(t("menu_settings", lang), callback_data="menu:settings")],
     ]
+    extra = []
+    if config.AI_ENABLED:
+        extra.append(InlineKeyboardButton(t("menu_ai_partner", lang), callback_data="ai:start"))
+    if config.COMMUNITY_GROUP_URL:
+        extra.append(InlineKeyboardButton(t("menu_community", lang), url=config.COMMUNITY_GROUP_URL))
+    if extra:
+        rows.insert(1, extra)
     return InlineKeyboardMarkup(rows)
+
+
+def ai_offer_keyboard(lang: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(t("ai_button_start", lang), callback_data="ai:start")],
+        [InlineKeyboardButton(t("cancel_search_button", lang), callback_data="search:cancel")],
+    ])
+
+
+def ai_controls_keyboard(lang: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton(t("ai_button_topic", lang), callback_data="topic:new"),
+            InlineKeyboardButton(t("ai_button_human", lang), callback_data="ai:human"),
+        ],
+        [InlineKeyboardButton(t("ai_button_end", lang), callback_data="ai:end")],
+    ])
+
+
+def ai_limit_keyboard(lang: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(t("menu_find_partner", lang), callback_data="ai:human")],
+        [InlineKeyboardButton(t("menu_premium", lang), callback_data="menu:premium")],
+    ])
+
+
+def stats_keyboard(lang: str, enabled: bool = True) -> InlineKeyboardMarkup:
+    toggle = (
+        InlineKeyboardButton(t("stats_button_off", lang), callback_data="stats:off")
+        if enabled else
+        InlineKeyboardButton(t("stats_button_on", lang), callback_data="stats:on")
+    )
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(t("menu_find_partner", lang), callback_data="menu:find")],
+        [toggle],
+    ])
+
+
+def community_keyboard(lang: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [[InlineKeyboardButton(t("community_join_button", lang), url=config.COMMUNITY_GROUP_URL)]]
+    )
 
 
 def share_referral_keyboard(lang: str, share_url: str) -> InlineKeyboardMarkup:
@@ -103,6 +154,11 @@ def broadcast_choice_keyboard() -> InlineKeyboardMarkup:
         [InlineKeyboardButton("🎯 Just anketa (no announcement)", callback_data="broadcast:anketa_only")],
         [InlineKeyboardButton("🧪 Test — send to me only", callback_data="broadcast:test")],
     ]
+    if config.COMMUNITY_GROUP_URL:
+        rows += [
+            [InlineKeyboardButton("👥 Announce speaking club", callback_data="broadcast:community")],
+            [InlineKeyboardButton("🧪 Test club announcement (me only)", callback_data="broadcast:community_test")],
+        ]
     return InlineKeyboardMarkup(rows)
 
 
@@ -138,7 +194,10 @@ def chat_controls_keyboard(lang: str) -> InlineKeyboardMarkup:
             InlineKeyboardButton(t("next_partner_button", lang), callback_data="chat:next"),
             InlineKeyboardButton(t("end_chat_button", lang), callback_data="chat:end"),
         ],
-        [InlineKeyboardButton(t("report_button", lang), callback_data="chat:report")],
+        [
+            InlineKeyboardButton(t("ai_button_topic", lang), callback_data="topic:new"),
+            InlineKeyboardButton(t("report_button", lang), callback_data="chat:report"),
+        ],
     ]
     return InlineKeyboardMarkup(rows)
 

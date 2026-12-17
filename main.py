@@ -35,6 +35,8 @@ from bot.handlers.subscribe        import subscription_handlers
 from telegram.ext import CommandHandler 
 from bot.handlers.swipe import swipe_handlers
 from bot.handlers.broadcast import broadcast_handlers
+from bot.handlers.ai_chat import ai_handlers, close_idle_ai_sessions
+from bot.handlers.stats import stats_handlers, weekly_stats_job, WEEKLY_SEND_TIME, WEEKLY_SEND_DAYS
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -70,9 +72,17 @@ async def _maintenance_tick(context) -> None:
         await _refresh_banned_cache()
     except Exception:
         logger.exception("Banned cache refresh failed")
+    try:
+        closed = await close_idle_ai_sessions(context)
+        if closed:
+            logger.info("Closed %s idle AI session(s)", closed)
+    except Exception:
+        logger.exception("Idle AI session cleanup failed")
 
 
 async def _post_init(app) -> None:
+    logger.info("AI partner: %s (model=%s)", "enabled" if config.AI_ENABLED else "disabled — GEMINI_API_KEY not set",
+                config.GEMINI_MODEL)
     if not config.NOTIFICATION_ADMIN_IDS:
         logger.warning("No NOTIFICATION_ADMIN_IDS / ADMIN_IDS set: card payment requests will reach nobody")
     try:
@@ -116,6 +126,12 @@ def main() -> None:
     for h in matching_handlers():
         app.add_handler(h)
 
+    # 5a. AI partner + topic cards, weekly stats
+    for h in ai_handlers():
+        app.add_handler(h)
+    for h in stats_handlers():
+        app.add_handler(h)
+
     # 5b. Swipe / discovery feature
     for h in swipe_handlers():
         app.add_handler(h)
@@ -148,7 +164,10 @@ def main() -> None:
         interval=WAITING_QUEUE_POLL_SECONDS,
         first=WAITING_QUEUE_POLL_SECONDS,
     )
-    # Background job: expire lapsed Premium + refresh banned cache
+    # Weekly stats card: Sundays 19:00 Tashkent
+    app.job_queue.run_daily(weekly_stats_job, time=WEEKLY_SEND_TIME, days=WEEKLY_SEND_DAYS)
+
+    # Background job: expire lapsed Premium, refresh banned cache, close idle AI chats
     app.job_queue.run_repeating(
         _maintenance_tick,
         interval=config.MAINTENANCE_INTERVAL_SECONDS,

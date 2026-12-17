@@ -72,6 +72,14 @@ python main.py
 | `ADMIN_TELEGRAM_IDS` | Comma-separated Telegram IDs of admins |
 | `NOTIFICATION_ADMIN_IDS` | Comma-separated Telegram IDs that receive payment requests/receipts (default: `ADMIN_IDS`) |
 | `MAINTENANCE_INTERVAL_SECONDS` | How often to expire lapsed Premium and refresh the ban list (default `600`) |
+| `GEMINI_API_KEY` | Google Gemini key for the AI partner and topic cards. Leave unset to disable AI (set it in the host's secrets, never in the repo) |
+| `GEMINI_MODEL` | Gemini model (default `gemini-2.5-flash`) |
+| `GEMINI_TIMEOUT_SECONDS` | Timeout per Gemini call (default `20`) |
+| `AI_OFFER_AFTER_SECONDS` | Searching time before the "Practise with AI" button is offered (default `30`) |
+| `AI_FREE_DAILY_MESSAGES` | AI messages per day for free users; Premium is unlimited (default `15`) |
+| `AI_HISTORY_TURNS` | Conversation turns sent to Gemini per reply (default `12`) |
+| `TOPIC_COOLDOWN_SECONDS` | Minimum gap between topic cards in one chat (default `10`) |
+| `COMMUNITY_GROUP_URL` | Public link of the speaking-club group; adds a menu button and a `/send` announcement option |
 | `ADMIN_CARD_NUMBER` | Card number shown to users for manual transfer |
 | `ADMIN_CARD_HOLDER` | Card holder name |
 | `ADMIN_TRANSFER_NOTE` | Extra note shown with transfer instructions |

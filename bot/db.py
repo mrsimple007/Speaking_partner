@@ -577,7 +577,102 @@ def get_user_matches(user_id: int) -> list:
     return out
 
 
+# ---------------------------------------------------------------
+# AI PARTNER USAGE (counts only — message text is never stored)
+# ---------------------------------------------------------------
+def get_ai_usage(user_id: int, day: str) -> int:
+    res = (
+        supabase.table("lingo_ai_usage").select("messages")
+        .eq("user_id", user_id).eq("day", day).limit(1).execute()
+    )
+    return int(res.data[0]["messages"]) if res.data else 0
+
+
+def increment_ai_usage(user_id: int, day: str) -> int:
+    """Adds one AI message for `day` (YYYY-MM-DD, Tashkent). Returns the
+    new count. Read-then-write is safe here: updates are processed one
+    at a time and each AI session serialises its own messages."""
+    current = get_ai_usage(user_id, day)
+    supabase.table("lingo_ai_usage").upsert(
+        {"user_id": user_id, "day": day, "messages": current + 1},
+        on_conflict="user_id,day",
+    ).execute()
+    return current + 1
+
+
+# ---------------------------------------------------------------
+# WEEKLY STATS
+# ---------------------------------------------------------------
+def get_matches_since(since_iso: str, user_id: Optional[int] = None) -> list:
+    def q():
+        b = (
+            supabase.table("lingo_matches")
+            .select("id, user1_id, user2_id, started_at, duration_seconds")
+            .gte("started_at", since_iso)
+        )
+        if user_id is not None:
+            b = b.or_(f"user1_id.eq.{int(user_id)},user2_id.eq.{int(user_id)}")
+        return b.order("id")
+    return _select_all(q)
+
+
+def get_message_senders_since(since_iso: str, user_id: Optional[int] = None) -> list:
+    """sender_id of every logged message since `since_iso` (no content)."""
+    def q():
+        b = supabase.table("lingo_messages").select("sender_id").gte("created_at", since_iso)
+        if user_id is not None:
+            b = b.eq("sender_id", user_id)
+        return b.order("id")
+    return [r["sender_id"] for r in _select_all(q)]
+
+
+def get_ai_usage_since(since_day: str, user_id: Optional[int] = None) -> list:
+    def q():
+        b = supabase.table("lingo_ai_usage").select("user_id, day, messages").gte("day", since_day)
+        if user_id is not None:
+            b = b.eq("user_id", user_id)
+        return b.order("user_id").order("day")
+    return _select_all(q)
+
+
+def get_weekly_stats_recipients() -> list:
+    """Onboarded, not banned, not opted out of the weekly card."""
+    return _select_all(
+        lambda: supabase.table("lingo_users")
+        .select("id, telegram_id, ui_language, first_name")
+        .neq("learning_language", "")
+        .eq("banned", False)
+        .eq("weekly_stats_enabled", True)
+        .order("id")
+    )
+
+
+def set_weekly_stats_enabled(telegram_id: int, enabled: bool) -> None:
+    supabase.table("lingo_users").update({"weekly_stats_enabled": enabled}).eq(
+        "telegram_id", telegram_id
+    ).execute()
+
+
+def get_onboarded_users_for_broadcast() -> list:
+    return _select_all(
+        lambda: supabase.table("lingo_users")
+        .select("id, telegram_id, ui_language, learning_language, level")
+        .neq("learning_language", "")
+        .neq("banned", True)
+        .order("id")
+    )
+
+
 # async wrappers
+get_ai_usage_async = _make_async(get_ai_usage)
+increment_ai_usage_async = _make_async(increment_ai_usage)
+get_matches_since_async = _make_async(get_matches_since)
+get_message_senders_since_async = _make_async(get_message_senders_since)
+get_ai_usage_since_async = _make_async(get_ai_usage_since)
+get_weekly_stats_recipients_async = _make_async(get_weekly_stats_recipients)
+set_weekly_stats_enabled_async = _make_async(set_weekly_stats_enabled)
+get_onboarded_users_for_broadcast_async = _make_async(get_onboarded_users_for_broadcast)
+
 get_user_by_id_async = _make_async(get_user_by_id)
 record_swipe_async = _make_async(record_swipe)
 get_swiped_ids_async = _make_async(get_swiped_ids)

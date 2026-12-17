@@ -28,6 +28,8 @@ class QueueEntry:
     filter_interests: set = field(default_factory=set)  # premium-only filter
     referral_tier: int = 0   # from bot.referrals.get_priority_tier(); reward for top referrers
     joined_at: float = field(default_factory=time)
+    ui_language: str = "en"
+    ai_offered: bool = False   # "Practise with AI" button already sent for this wait
 
 
 class MatchingEngine:

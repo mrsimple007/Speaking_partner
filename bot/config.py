@@ -42,6 +42,27 @@ NOTIFICATION_ADMIN_IDS = [
     int(x) for x in os.getenv("NOTIFICATION_ADMIN_IDS", "").split(",") if x.strip()
 ] or list(ADMIN_IDS)
 
+# ── AI partner (Gemini) ─────────────────────────────────────────
+# Set GEMINI_API_KEY on the host (never commit it). The google-genai SDK
+# reads it from the environment itself; this module only checks that it
+# is present. Without it the AI partner and AI topic cards are disabled
+# and the bot keeps working.
+AI_ENABLED = bool(os.getenv("GEMINI_API_KEY", "").strip())
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_TIMEOUT_SECONDS = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "20"))
+# Offer the "Practise with AI" button after searching this long.
+AI_OFFER_AFTER_SECONDS = int(os.getenv("AI_OFFER_AFTER_SECONDS", "30"))
+# AI messages per day for free users (Premium is unlimited).
+AI_FREE_DAILY_MESSAGES = int(os.getenv("AI_FREE_DAILY_MESSAGES", "15"))
+# Turns of conversation history sent to Gemini (older ones are dropped).
+AI_HISTORY_TURNS = int(os.getenv("AI_HISTORY_TURNS", "12"))
+# Minimum seconds between two topic cards in the same chat.
+TOPIC_COOLDOWN_SECONDS = int(os.getenv("TOPIC_COOLDOWN_SECONDS", "10"))
+
+# ── Community ───────────────────────────────────────────────────
+# Public link to the speaking-club group, e.g. https://t.me/your_group
+COMMUNITY_GROUP_URL = os.getenv("COMMUNITY_GROUP_URL", "")
+
 # How often (seconds) to expire lapsed Premium and refresh the banned-user cache.
 MAINTENANCE_INTERVAL_SECONDS = int(os.getenv("MAINTENANCE_INTERVAL_SECONDS", "600"))
 

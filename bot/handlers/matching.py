@@ -3,7 +3,7 @@ import logging
 from telegram import Update
 from telegram.ext import ContextTypes, CallbackQueryHandler
 
-from bot import db, keyboards
+from bot import config, db, keyboards
 from bot.translations import t, language_name, interest_name
 from bot.queue_manager import engine, QueueEntry
 from bot.premium_utils import is_premium_active
@@ -28,7 +28,15 @@ async def _build_queue_entry(user: dict) -> QueueEntry:
         premium=premium,
         filter_gender=filter_gender,
         filter_interests=filter_interests,
+        ui_language=user.get("ui_language", "en"),
     )
+
+
+def searching_text(lang: str) -> str:
+    text = t("searching", lang)
+    if config.AI_ENABLED:
+        text += "\n\n" + t("searching_ai_hint", lang)
+    return text
 
 async def find_partner_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     telegram_id = update.effective_user.id
@@ -43,13 +51,17 @@ async def find_partner_entry(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await update.callback_query.message.reply_text(t("already_in_chat", lang))
         return
 
+    # Searching for a person ends any AI practice session.
+    from bot.handlers.ai_chat import end_ai_session
+    await end_ai_session(telegram_id)
+
     if engine.is_in_queue(telegram_id):
         await update.callback_query.message.reply_text(t("already_in_queue", lang))
         return
 
     await db.set_status_async(telegram_id, "searching")
     msg = await update.callback_query.message.reply_text(
-        t("searching", lang), reply_markup=keyboards.cancel_search_keyboard(lang)
+        searching_text(lang), reply_markup=keyboards.cancel_search_keyboard(lang)
     )
 
     entry = await _build_queue_entry(user)
@@ -92,6 +104,7 @@ async def _notify_match(context, recipient, partner):
     interests_str = ", ".join(interest_name(c, lang) for c in interests) or "-"
     text = t("partner_found", lang, learning=language_name(partner["learning_language"], lang),
              level=partner["level"], interests=interests_str)
+    text += "\n\n" + t("partner_found_tip", lang)
 
     # 1. Send "partner found" first
     await context.bot.send_message(
@@ -162,7 +175,9 @@ async def queue_matchmaking_tick(context: ContextTypes.DEFAULT_TYPE) -> None:
             if not partner or partner.telegram_id in matched_ids or partner.telegram_id not in engine._queue:
                 partner = None
 
-            if not partner and (now - entry.joined_at) >= 45:
+            # Legacy fallback (pair anyone after 45 s) only when the AI
+            # partner is off; with AI on, long waits get the AI offer instead.
+            if not partner and not config.AI_ENABLED and (now - entry.joined_at) >= 45:
                 partner = next(
                     (e for e in engine._queue.values()
                      if e.telegram_id != entry.telegram_id
@@ -179,6 +194,9 @@ async def queue_matchmaking_tick(context: ContextTypes.DEFAULT_TYPE) -> None:
         matched_ids.add(partner.telegram_id)
         pairs.append((entry, partner))
 
+    if config.AI_ENABLED:
+        await _offer_ai_to_long_waiters(context, now)
+
     if not pairs:
         return
 
@@ -194,6 +212,33 @@ async def queue_matchmaking_tick(context: ContextTypes.DEFAULT_TYPE) -> None:
             await _create_match_and_notify(context, user_a, user_b)
 
     await asyncio.gather(*(_resolve_and_notify(e, p) for e, p in pairs))
+
+async def _offer_ai_to_long_waiters(context: ContextTypes.DEFAULT_TYPE, now: float) -> None:
+    """Sends the 'Practise with AI' button once per wait to anyone still
+    queued after AI_OFFER_AFTER_SECONDS. They stay in the queue until
+    they tap it."""
+    offers = []
+    async with engine._lock:
+        for e in engine._queue.values():
+            if not e.ai_offered and now - e.joined_at >= config.AI_OFFER_AFTER_SECONDS:
+                e.ai_offered = True
+                offers.append(e)
+
+    async def _send(e):
+        lang = e.ui_language
+        level = t("level_native", lang) if e.level == "native" else e.level
+        try:
+            await context.bot.send_message(
+                chat_id=e.telegram_id,
+                text=t("ai_offer", lang, language=language_name(e.learning_language, lang), level=level),
+                reply_markup=keyboards.ai_offer_keyboard(lang),
+            )
+        except Exception:
+            logger.debug("AI offer failed for %s", e.telegram_id, exc_info=True)
+
+    if offers:
+        await asyncio.gather(*(_send(e) for e in offers))
+
 
 def matching_handlers() -> list:
     return [CallbackQueryHandler(cancel_search, pattern=r"^search:cancel$")]
