@@ -1,15 +1,20 @@
+import logging
+
 from telegram import Update
 from telegram.ext import ContextTypes, CallbackQueryHandler
 from bot import db, keyboards
 from bot.translations import t
+from bot.premium_utils import is_premium_active
+
+logger = logging.getLogger(__name__)
 
 
 async def show_settings(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en")
     text = t("settings_header", lang)
-    kb = keyboards.settings_keyboard(lang, premium=bool(user.get("premium")))
+    kb = keyboards.settings_keyboard(lang, premium=is_premium_active(user))
     if update.callback_query:
         await update.callback_query.message.reply_text(text, reply_markup=kb)
     else:
@@ -20,7 +25,7 @@ async def change_ui_language(update: Update, context: ContextTypes.DEFAULT_TYPE)
     query = update.callback_query
     await query.answer()
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en")
     await query.message.reply_text(
         t("choose_ui_language", lang), reply_markup=keyboards.ui_language_keyboard()
@@ -32,7 +37,7 @@ async def apply_new_ui_language(update: Update, context: ContextTypes.DEFAULT_TY
     await query.answer()
     telegram_id = update.effective_user.id
     new_lang = query.data.split(":")[1]
-    db.update_user(telegram_id, {"ui_language": new_lang})
+    await db.update_user_async(telegram_id, {"ui_language": new_lang})
     await query.edit_message_text(t("settings_header", new_lang))
     from bot.handlers.menu import show_main_menu
     await show_main_menu(update, context, new_lang)
@@ -42,7 +47,7 @@ async def ask_delete_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE)
     query = update.callback_query
     await query.answer()
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en")
     await query.message.reply_text(
         t("delete_confirm", lang), reply_markup=keyboards.confirm_delete_keyboard(lang)
@@ -53,7 +58,7 @@ async def confirm_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     query = update.callback_query
     await query.answer()
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en") if user else "en"
 
     from bot.queue_manager import engine
@@ -61,8 +66,8 @@ async def confirm_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     chat_info = await engine.end_chat(telegram_id)
     if chat_info:
         partner_id = chat_info["partner_id"]
-        db.set_status(partner_id, "idle")
-        partner_user = db.get_user_by_telegram_id(partner_id)
+        await db.set_status_async(partner_id, "idle")
+        partner_user = await db.get_user_by_telegram_id_async(partner_id)
         if partner_user:
             partner_lang = partner_user.get("ui_language", "en")
             try:
@@ -74,7 +79,15 @@ async def confirm_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             except Exception:
                 pass
 
-    db.delete_user(telegram_id)
+    try:
+        await db.delete_user_async(telegram_id)
+    except Exception:
+        # Typically a foreign-key violation if migration 001 hasn't been
+        # applied (matches/payments/reports still reference the user).
+        logger.exception("Account deletion failed for telegram_id=%s", telegram_id)
+        await query.edit_message_text(t("delete_failed", lang))
+        return
+    context.user_data.clear()
     await query.edit_message_text(t("account_deleted", lang))
 
 
@@ -82,11 +95,11 @@ async def cancel_delete(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     query = update.callback_query
     await query.answer()
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en")
     await query.edit_message_text(
         t("settings_header", lang),
-        reply_markup=keyboards.settings_keyboard(lang, premium=bool(user.get("premium"))),
+        reply_markup=keyboards.settings_keyboard(lang, premium=is_premium_active(user)),
     )
 
 
@@ -97,10 +110,10 @@ async def show_filters(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     query = update.callback_query
     await query.answer()
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en")
 
-    if not user.get("premium"):
+    if not is_premium_active(user):
         await query.message.reply_text(t("premium_only_feature", lang))
         return
 
@@ -117,7 +130,7 @@ async def show_filters(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 async def set_filter_gender(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en")
 
     value = query.data.split(":")[1]
@@ -139,7 +152,7 @@ async def toggle_filter_interest(update: Update, context: ContextTypes.DEFAULT_T
     query = update.callback_query
     lang = context.user_data.get("ui_language")
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en")
 
     code = query.data.split(":")[1]
@@ -159,12 +172,12 @@ async def finish_filters(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     query = update.callback_query
     await query.answer()
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en")
 
     filter_gender = context.user_data.get("filter_gender")
     filter_interests = list(context.user_data.get("filter_interests", set()))
-    db.set_premium_filters(telegram_id, filter_gender, filter_interests)
+    await db.set_premium_filters_async(telegram_id, filter_gender, filter_interests)
 
     await query.edit_message_text(t("filters_saved", lang))
     await show_settings(update, context)

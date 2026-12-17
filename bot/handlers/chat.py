@@ -14,6 +14,10 @@ from bot.utils import typing
 from telegram.ext import CommandHandler 
 
 from telegram.ext import ApplicationHandlerStop
+from telegram.error import Forbidden
+import logging
+
+logger = logging.getLogger(__name__)
 
 PARTNER_PREFIX = "👤 Partner: "  # or "\n" if you want it more explicit
 
@@ -139,8 +143,31 @@ async def relay_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             )
         elif msg.video_note:
             await context.bot.send_video_note(chat_id=partner_id, video_note=msg.video_note.file_id)
+    except Forbidden:
+        # Partner blocked the bot / deleted their account: the chat can
+        # never deliver again, so close it instead of leaving it open.
+        await _close_chat_partner_unreachable(update, context, telegram_id)
     except Exception:
-        pass
+        logger.exception("Relay failed from %s to %s", telegram_id, partner_id)
+
+
+async def _close_chat_partner_unreachable(update: Update, context: ContextTypes.DEFAULT_TYPE,
+                                          telegram_id: int) -> None:
+    chat_info = await engine.end_chat(telegram_id)
+    if not chat_info:
+        return  # already closed by a concurrent update
+    logger.info("Partner %s unreachable; closing chat for %s", chat_info["partner_id"], telegram_id)
+    await _end_match_if_tracked(chat_info, "disconnect")
+    await asyncio.gather(
+        db.set_status_async(telegram_id, "idle"),
+        db.set_status_async(chat_info["partner_id"], "idle"),
+        return_exceptions=True,
+    )
+    user = await db.get_user_by_telegram_id_async(telegram_id)
+    lang = user.get("ui_language", "en") if user else "en"
+    await update.message.reply_text(
+        t("partner_unreachable", lang), reply_markup=keyboards.find_and_settings_keyboard(lang)
+    )
 
 
 # ---------------------------------------------------------------

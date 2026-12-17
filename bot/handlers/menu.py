@@ -13,8 +13,8 @@ async def show_main_menu(update, context, lang):
     telegram_id = update.effective_user.id
     await typing(context, telegram_id)  # optional, from earlier fix
 
-    user = db.get_user_by_telegram_id(telegram_id)
-    interests = db.get_user_interests(user["id"])
+    user = await db.get_user_by_telegram_id_async(telegram_id)
+    interests = await db.get_user_interests_async(user["id"])
 
     name = update.effective_user.first_name or ""
     header = t("main_menu_header", lang, name=name)
@@ -36,7 +36,7 @@ async def menu_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     await query.answer()
     action = query.data.split(":")[1]
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     if not user:
         return
     lang = user.get("ui_language", "en")

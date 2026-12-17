@@ -19,6 +19,8 @@ import logging
 
 from telegram.ext import Application, CommandHandler
 
+from bot import config
+from bot.bans import ban_guard_handler, banned_cache
 from bot.config import BOT_TOKEN, WAITING_QUEUE_POLL_SECONDS
 from bot.handlers.onboarding import build_onboarding_conversation
 from bot.handlers.menu       import menu_handler
@@ -50,8 +52,41 @@ async def _log_unhandled_callback(update, context):
 from telegram.ext import CallbackQueryHandler as _CQH
 
 
+async def _refresh_banned_cache() -> None:
+    from bot import db
+    banned_cache.replace(await db.get_banned_telegram_ids_async())
+
+
+async def _maintenance_tick(context) -> None:
+    """Expires lapsed Premium and re-syncs the banned-user cache."""
+    from bot import db
+    try:
+        expired = await db.expire_lapsed_premium_async()
+        if expired:
+            logger.info("Expired Premium for %s user(s)", expired)
+    except Exception:
+        logger.exception("Premium expiry sweep failed")
+    try:
+        await _refresh_banned_cache()
+    except Exception:
+        logger.exception("Banned cache refresh failed")
+
+
+async def _post_init(app) -> None:
+    if not config.NOTIFICATION_ADMIN_IDS:
+        logger.warning("No NOTIFICATION_ADMIN_IDS / ADMIN_IDS set: card payment requests will reach nobody")
+    try:
+        await _refresh_banned_cache()
+        logger.info("Loaded %s banned user(s)", len(banned_cache))
+    except Exception:
+        logger.exception("Could not load banned users at startup")
+
+
 def main() -> None:
-    app = Application.builder().token(BOT_TOKEN).build()
+    app = Application.builder().token(BOT_TOKEN).post_init(_post_init).build()
+
+    # -2. Ban guard — stops every update from a banned user first.
+    app.add_handler(ban_guard_handler(), group=-2)
 
     # 0. Priority relay guard — must win over any other catch-all
     #    MessageHandler whenever the sender is mid-chat.
@@ -113,6 +148,12 @@ def main() -> None:
         interval=WAITING_QUEUE_POLL_SECONDS,
         first=WAITING_QUEUE_POLL_SECONDS,
     )
+    # Background job: expire lapsed Premium + refresh banned cache
+    app.job_queue.run_repeating(
+        _maintenance_tick,
+        interval=config.MAINTENANCE_INTERVAL_SECONDS,
+        first=10,
+    )
 
     logger.info("LingoMatch bot starting — long polling...")
     app.run_polling(drop_pending_updates=True)
@@ -120,7 +161,7 @@ def main() -> None:
 
 async def _show_menu(update, context):
     from bot import db
-    user = db.get_user_by_telegram_id(update.effective_user.id)
+    user = await db.get_user_by_telegram_id_async(update.effective_user.id)
     if user:
         lang = user.get("ui_language", "en")
         from bot.handlers.subscribe import ensure_subscribed
@@ -132,7 +173,7 @@ async def _show_menu(update, context):
 
 async def _show_profile(update, context):
     from bot import db
-    user = db.get_user_by_telegram_id(update.effective_user.id)
+    user = await db.get_user_by_telegram_id_async(update.effective_user.id)
     lang = user.get("ui_language", "en") if user else "en"
     from bot.handlers.subscribe import ensure_subscribed
     if not await ensure_subscribed(update, context, lang):
@@ -143,7 +184,7 @@ async def _show_profile(update, context):
 
 async def _show_premium(update, context):
     from bot import db
-    user = db.get_user_by_telegram_id(update.effective_user.id)
+    user = await db.get_user_by_telegram_id_async(update.effective_user.id)
     lang = user.get("ui_language", "en") if user else "en"
     from bot.handlers.subscribe import ensure_subscribed
     if not await ensure_subscribed(update, context, lang):

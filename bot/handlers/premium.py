@@ -19,8 +19,9 @@ User can also send a photo / document / text directly to the bot after
 paying and it is forwarded to all admins (without approve/decline buttons —
 that notification already carries the buttons).
 """
+import html
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
 from telegram import (
     InlineKeyboardButton,
@@ -113,7 +114,7 @@ def _plan_buttons(lang: str) -> list:
 # ───────────────────────────────────────────────────────────────
 async def show_premium(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en") if user else "en"
 
     features = {
@@ -176,7 +177,7 @@ async def handle_plan_selection(update: Update, context: ContextTypes.DEFAULT_TY
         return
 
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en") if user else "en"
 
     plan = SUBSCRIPTION_PLANS[plan_key]
@@ -268,13 +269,13 @@ async def handle_card_payment(update: Update, context: ContextTypes.DEFAULT_TYPE
         return
 
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en") if user else "en"
     plan = SUBSCRIPTION_PLANS[plan_key]
     plan_name = _plan_name(plan_key, lang)
 
     # Save pending payment to DB
-    payment_row = db.create_payment(
+    payment_row = await db.create_payment_async(
         user_id=user["id"],
         method="manual_transfer",
         amount=plan["price_uzs"],
@@ -327,7 +328,7 @@ async def _send_payment_request_to_admins(
     plan_key, plan_name, amount_uzs, payment_key
 ):
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    user_info = f"👤 User ID: <code>{telegram_id}</code>\n👤 Name: {user_name}\n"
+    user_info = f"👤 User ID: <code>{telegram_id}</code>\n👤 Name: {html.escape(user_name or '')}\n"
     if username:
         user_info += f"👤 Username: @{username}\n"
 
@@ -369,13 +370,13 @@ async def handle_receipt_submission(update: Update, context: ContextTypes.DEFAUL
         return
 
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en") if user else "en"
     user_name = update.effective_user.full_name
     username  = update.effective_user.username
 
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    user_line = f"👤 User ID: <code>{telegram_id}</code>\n👤 Name: {user_name}\n"
+    user_line = f"👤 User ID: <code>{telegram_id}</code>\n👤 Name: {html.escape(user_name or '')}\n"
     if username:
         user_line += f"👤 Username: @{username}\n"
 
@@ -398,24 +399,29 @@ async def handle_receipt_submission(update: Update, context: ContextTypes.DEFAUL
     payment_info = context.bot_data.get(payment_key, {})
     payment_id = payment_info.get("payment_id")
 
+    proof_file_id = (
+        msg.photo[-1].file_id if is_photo else msg.document.file_id if is_document else None
+    )
+    if payment_id and proof_file_id:
+        try:
+            await db.attach_payment_proof_async(payment_id, proof_file_id)
+        except Exception:
+            logger.exception("Failed to attach payment proof for payment_id=%s", payment_id)
+
     for admin_id in config.NOTIFICATION_ADMIN_IDS:
         try:
             if is_photo:
                 file_id = msg.photo[-1].file_id
-                cap = admin_text + (f"\n\n📝 {msg.caption}" if msg.caption else "")
+                cap = admin_text + (f"\n\n📝 {html.escape(msg.caption)}" if msg.caption else "")
                 await context.bot.send_photo(chat_id=admin_id, photo=file_id, caption=cap,
                                              parse_mode=ParseMode.HTML, reply_markup=contact_kb)
-                if payment_id:
-                    db.attach_payment_proof(payment_id, file_id)
             elif is_document:
                 file_id = msg.document.file_id
-                cap = admin_text + (f"\n\n📝 {msg.caption}" if msg.caption else "")
+                cap = admin_text + (f"\n\n📝 {html.escape(msg.caption)}" if msg.caption else "")
                 await context.bot.send_document(chat_id=admin_id, document=file_id, caption=cap,
                                                 parse_mode=ParseMode.HTML, reply_markup=contact_kb)
-                if payment_id:
-                    db.attach_payment_proof(payment_id, file_id)
             else:
-                full = admin_text + f"\n\n💬 <b>Message:</b>\n{msg.text}"
+                full = admin_text + f"\n\n💬 <b>Message:</b>\n{html.escape(msg.text)}"
                 await context.bot.send_message(chat_id=admin_id, text=full,
                                                parse_mode=ParseMode.HTML, reply_markup=contact_kb)
         except Exception as e:
@@ -455,24 +461,23 @@ async def admin_approve(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         # Activate premium in DB
         plan = SUBSCRIPTION_PLANS.get(plan_key, {})
         days = plan.get("duration_days", 30)
-        db.activate_premium(telegram_id, days)
+        until = await db.activate_premium_async(telegram_id, days)
         if payment_id:
-            db.confirm_payment(payment_id, admin_note=f"approved by {query.from_user.id}")
+            await db.confirm_payment_async(payment_id, admin_note=f"approved by {query.from_user.id}")
 
         # Fetch user info for admin message
         try:
             tg_user  = await context.bot.get_chat(telegram_id)
-            uname    = tg_user.first_name or f"User_{telegram_id}"
+            uname    = html.escape(tg_user.first_name or f"User_{telegram_id}")
             username = tg_user.username
         except Exception:
             uname, username = f"User_{telegram_id}", None
 
-        user   = db.get_user_by_telegram_id(telegram_id)
+        user   = await db.get_user_by_telegram_id_async(telegram_id)
         lang   = user.get("ui_language", "en") if user else "en"
         pname  = _plan_name(plan_key, lang)
 
-        # Work out expiry date
-        until = datetime.now(timezone.utc) + timedelta(days=days)
+        # Expiry as stored (renewals stack on remaining time)
         end_str = until.strftime("%d.%m.%Y")
 
         approved_by = query.from_user.username or query.from_user.first_name
@@ -556,16 +561,16 @@ async def admin_decline(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         payment_id   = payment_info.get("payment_id")
 
         if payment_id:
-            db.reject_payment(payment_id, admin_note=f"declined by {query.from_user.id}")
+            await db.reject_payment_async(payment_id, admin_note=f"declined by {query.from_user.id}")
 
         try:
             tg_user  = await context.bot.get_chat(telegram_id)
-            uname    = tg_user.first_name or f"User_{telegram_id}"
+            uname    = html.escape(tg_user.first_name or f"User_{telegram_id}")
             username = tg_user.username
         except Exception:
             uname, username = f"User_{telegram_id}", None
 
-        user = db.get_user_by_telegram_id(telegram_id)
+        user = await db.get_user_by_telegram_id_async(telegram_id)
         lang = user.get("ui_language", "en") if user else "en"
         pname = _plan_name(plan_key, lang)
 
@@ -637,7 +642,7 @@ async def handle_stars_payment(update: Update, context: ContextTypes.DEFAULT_TYP
         return
 
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en") if user else "en"
     plan_name = _plan_name(plan_key, lang)
     stars     = config.PREMIUM_STARS.get(plan_key, 150)
@@ -661,7 +666,7 @@ async def pre_checkout(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
 async def successful_payment(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en") if user else "en"
 
     payload = update.message.successful_payment.telegram_payment_charge_id
@@ -669,15 +674,14 @@ async def successful_payment(update: Update, context: ContextTypes.DEFAULT_TYPE)
     plan = SUBSCRIPTION_PLANS.get(plan_key, SUBSCRIPTION_PLANS["1_month"])
     plan_name = _plan_name(plan_key, lang)
 
-    db.activate_premium(telegram_id, plan["duration_days"])
+    until = await db.activate_premium_async(telegram_id, plan["duration_days"])
 
-    payment_row = db.create_payment(
+    payment_row = await db.create_payment_async(
         user_id=user["id"], method="telegram_stars",
         amount=config.PREMIUM_STARS.get(plan_key), currency="XTR",
     )
-    db.confirm_payment(payment_row["id"], admin_note=f"stars charge_id:{payload}")
+    await db.confirm_payment_async(payment_row["id"], admin_note=f"stars charge_id:{payload}")
 
-    until   = datetime.now(timezone.utc) + timedelta(days=plan["duration_days"])
     end_str = until.strftime("%d.%m.%Y")
 
     ok_msg = {

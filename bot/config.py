@@ -36,6 +36,15 @@ ADMIN_IDS = [
     int(x) for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip()
 ]
 
+# Admins who receive payment requests / receipts (comma-separated
+# Telegram IDs). Falls back to ADMIN_IDS when not set.
+NOTIFICATION_ADMIN_IDS = [
+    int(x) for x in os.getenv("NOTIFICATION_ADMIN_IDS", "").split(",") if x.strip()
+] or list(ADMIN_IDS)
+
+# How often (seconds) to expire lapsed Premium and refresh the banned-user cache.
+MAINTENANCE_INTERVAL_SECONDS = int(os.getenv("MAINTENANCE_INTERVAL_SECONDS", "600"))
+
 
 REFERRAL_BADGES = [
     (100, "👑", "badge_legend"),

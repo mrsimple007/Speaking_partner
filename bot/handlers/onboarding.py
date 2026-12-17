@@ -18,17 +18,12 @@ logger = logging.getLogger(__name__)
 
 
 import random
-
-import random
 from bot.translations import INTEREST_NAMES
 
 RANDOM_GENDERS = ["male", "female"]   # matches gender_keyboard: "male" / "female"
+# Must match lingo_interests.code in the DB (seeded in sql/supabase_schema.sql).
+# Unknown codes are silently dropped by db.set_user_interests.
 INTEREST_CODES = list(INTEREST_NAMES.keys())
-
-INTEREST_CODES = [
-    "music", "movies", "sports", "travel", "gaming",
-    "books", "food", "technology", "art", "science",
-]  # <-- replace with your real interest codes
 
 
 def _random_gender() -> str:

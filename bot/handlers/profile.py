@@ -7,6 +7,7 @@ from telegram.ext import (
 
 from bot import db, keyboards
 from bot.translations import t, language_name, interest_name
+from bot.premium_utils import is_premium_active
 
 EDIT_NATIVE, EDIT_LEARNING, EDIT_LEVEL, EDIT_GENDER, EDIT_INTERESTS = range(10, 15)
 
@@ -26,7 +27,7 @@ def _format_profile(user: dict, interests: list, lang: str) -> str:
     gender_key = f"gender_{user.get('gender', '')}"
     gender = t(gender_key, lang) if gender_key in ("gender_male", "gender_female") else "-"
     interests_str = ", ".join(interest_name(c, lang) for c in interests) or "-"
-    premium = "✅" if user.get("premium") else "❌"
+    premium = "✅" if is_premium_active(user) else "❌"
     return t(
         "profile_body",
         lang,
@@ -41,9 +42,9 @@ def _format_profile(user: dict, interests: list, lang: str) -> str:
 
 async def show_profile(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en")
-    interests = db.get_user_interests(user["id"])
+    interests = await db.get_user_interests_async(user["id"])
 
     header = t("profile_header", lang)
     body = _format_profile(user, interests, lang)
@@ -64,7 +65,7 @@ async def start_edit_profile(update: Update, context: ContextTypes.DEFAULT_TYPE)
     query = update.callback_query
     await query.answer()
     telegram_id = update.effective_user.id
-    user = db.get_user_by_telegram_id(telegram_id)
+    user = await db.get_user_by_telegram_id_async(telegram_id)
     lang = user.get("ui_language", "en")
 
     from bot.handlers.subscribe import ensure_subscribed
@@ -72,7 +73,7 @@ async def start_edit_profile(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return ConversationHandler.END
 
     context.user_data["ui_language"] = lang
-    context.user_data["interests_selected"] = set(db.get_user_interests(user["id"]))
+    context.user_data["interests_selected"] = set(await db.get_user_interests_async(user["id"]))
 
     await engine.remove_from_queue(telegram_id)  # add this line
 
@@ -171,7 +172,7 @@ async def edit_finish(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
     lang = context.user_data.get("ui_language", "en")
     telegram_id = update.effective_user.id
 
-    user = db.update_user(
+    user = await db.update_user_async(
         telegram_id,
         {
             "native_language": context.user_data.get("native_language"),
@@ -180,7 +181,7 @@ async def edit_finish(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
             "gender": context.user_data.get("gender"),
         },
     )
-    db.set_user_interests(user["id"], list(context.user_data.get("interests_selected", set())))
+    await db.set_user_interests_async(user["id"], list(context.user_data.get("interests_selected", set())))
 
     # Purge any stale queue entry (old language/level) left over from
     # a search that was in progress when the user opened edit-profile.

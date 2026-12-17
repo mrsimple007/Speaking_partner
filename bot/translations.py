@@ -143,6 +143,21 @@ TRANSLATIONS = {
         "ru": "ℹ️ Ваш чат завершен.\n\nИспользуйте кнопку, чтобы найти партнёра 🔍",
         "en": "ℹ️ Your chat is finished.\n\nUse the below button to find a partner 🔍 ",
     },
+    "partner_unreachable": {
+        "uz": "⚠️ Partneringiz botni bloklagan yoki tark etgan — xabar yetkazilmadi. Suhbat tugatildi.",
+        "ru": "⚠️ Партнёр заблокировал бота или покинул его — сообщение не доставлено. Чат завершён.",
+        "en": "⚠️ Your partner blocked or left the bot — your message wasn't delivered. The chat has ended.",
+    },
+    "banned_notice": {
+        "uz": "⛔ Hisobingiz qoidalarni buzgani uchun bloklangan.",
+        "ru": "⛔ Ваш аккаунт заблокирован за нарушение правил.",
+        "en": "⛔ Your account has been banned for breaking the rules.",
+    },
+    "delete_failed": {
+        "uz": "⚠️ Akkauntni o'chirib bo'lmadi. Iltimos, keyinroq qayta urinib ko'ring.",
+        "ru": "⚠️ Не удалось удалить аккаунт. Попробуйте позже.",
+        "en": "⚠️ Couldn't delete your account. Please try again later.",
+    },
     "report_reason_prompt": {
         "uz": "🚩 Shikoyat sababini tanlang:",
         "ru": "🚩 Выберите причину жалобы:",

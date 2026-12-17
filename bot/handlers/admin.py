@@ -4,11 +4,16 @@ Admin commands — only work for telegram IDs listed in ADMIN_IDS.
 /admin ban <id>        — ban a user by their Telegram ID
 /admin unban <id>      — lift a ban
 /admin payments        — list pending manual payments
+/admin broadcast <msg> — send a text message to every non-banned user
 """
+import asyncio
+
 from telegram import Update
 from telegram.ext import ContextTypes, CommandHandler
-from bot import db, config
+from bot import db, config, keyboards
+from bot.bans import banned_cache
 from bot.queue_manager import engine
+from bot.translations import t
 
 import logging
 logger = logging.getLogger(__name__)
@@ -18,31 +23,69 @@ def _require_admin(func):
     async def wrapper(update: Update, context: ContextTypes.DEFAULT_TYPE):
         user_id = update.effective_user.id
         if user_id not in config.ADMIN_IDS:
-            logger.warning(
-                "Unauthorized /admin attempt by telegram_id=%s (allowed: %s)",
-                user_id, config.ADMIN_IDS,
-            )
+            logger.warning("Unauthorized /admin attempt by telegram_id=%s", user_id)
             return
         logger.info("Admin command by telegram_id=%s: args=%s", user_id, context.args)
         await func(update, context)
     return wrapper
 
+
+def _parse_target_id(args: list):
+    try:
+        return int(args[1])
+    except (IndexError, ValueError):
+        return None
+
+
+def _format_amount(amount: float) -> str:
+    return f"{int(amount):,}" if float(amount).is_integer() else f"{amount:,.2f}"
+
+
+async def _kick_from_chat(context: ContextTypes.DEFAULT_TYPE, target_id: int) -> None:
+    """Removes a just-banned user from the queue and any active chat,
+    and tells their partner the chat is over."""
+    await engine.remove_from_queue(target_id)
+    chat_info = await engine.end_chat(target_id)
+    if not chat_info:
+        return
+    partner_id = chat_info["partner_id"]
+    if chat_info.get("source") == "queue" and chat_info.get("match_id"):
+        await db.end_match_async(chat_info["match_id"], "report")
+    await db.set_status_async(partner_id, "idle")
+    partner = await db.get_user_by_telegram_id_async(partner_id)
+    partner_lang = partner.get("ui_language", "en") if partner else "en"
+    try:
+        await context.bot.send_message(
+            chat_id=partner_id,
+            text=t("partner_left", partner_lang),
+            reply_markup=keyboards.find_and_settings_keyboard(partner_lang),
+        )
+    except Exception:
+        logger.debug("Could not notify partner %s of ban", partner_id, exc_info=True)
+
+
+async def _run_text_broadcast(context: ContextTypes.DEFAULT_TYPE, admin_chat_id: int, msg: str) -> None:
+    recipients = await db.get_unbanned_telegram_ids_async()
+    sent = 0
+    for tg_id in recipients:
+        try:
+            await context.bot.send_message(chat_id=tg_id, text=msg)
+            sent += 1
+        except Exception:
+            pass
+        await asyncio.sleep(0.05)  # stay under Telegram's ~30 msg/s limit
+    await context.bot.send_message(
+        chat_id=admin_chat_id, text=f"✅ Broadcast sent to {sent}/{len(recipients)} users."
+    )
+
+
 @_require_admin
 async def admin_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     args = context.args or []
     if not args:
-        stats = db.get_admin_stats()
-
-        # Total approved payments (sum + count)
-        payments = (
-            db.supabase.table("lingo_payments")
-            .select("amount")
-            .eq("status", "approved")
-            .execute()
-            .data
+        stats, totals = await asyncio.gather(
+            db.get_admin_stats_async(), db.get_confirmed_payment_totals_async()
         )
-        total_payments_amount = sum(p["amount"] for p in payments) if payments else 0
-        total_payments_count = len(payments)
 
         lines = [
             "📊 *LingoMatch Admin Stats*",
@@ -54,47 +97,47 @@ async def admin_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             f"Reports today: {stats.get('reports_today', 0)}",
             f"Queue size now: {len(engine._queue)}",
             f"Active chats now: {len(engine._active_chats) // 2}",
+            f"Banned users: {len(banned_cache)}",
             "",
-            f"💰 Total approved payments: {total_payments_count}",
-            f"💵 Total revenue collected: {total_payments_amount}",
+            "💰 Confirmed payments:",
         ]
+        if not totals:
+            lines.append("  none yet")
+        for currency, bucket in sorted(totals.items()):
+            lines.append(f"  {currency}: {bucket['count']} payments, {_format_amount(bucket['amount'])}")
         await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
-        logger.info("Admin %s requested stats dashboard", update.effective_user.id)
         return
 
     subcmd = args[0].lower()
 
-    if subcmd == "ban" and len(args) >= 2:
-        target_id = int(args[1])
-        db.update_user(target_id, {"banned": True, "status": "banned"})
-        await engine.remove_from_queue(target_id)
-        await update.message.reply_text(f"✅ User {target_id} banned.")
-        logger.info("Admin %s banned user %s", update.effective_user.id, target_id)
-
-    elif subcmd == "unban" and len(args) >= 2:
-        target_id = int(args[1])
-        db.update_user(target_id, {"banned": False, "status": "idle"})
-        await update.message.reply_text(f"✅ User {target_id} unbanned.")
-        logger.info("Admin %s unbanned user %s", update.effective_user.id, target_id)
+    if subcmd in ("ban", "unban"):
+        target_id = _parse_target_id(args)
+        if target_id is None:
+            await update.message.reply_text(f"Usage: /admin {subcmd} <telegram_id>")
+            return
+        banning = subcmd == "ban"
+        updated = await db.update_user_async(
+            target_id, {"banned": banning, "status": "banned" if banning else "idle"}
+        )
+        if not updated:
+            await update.message.reply_text(f"⚠️ No user with telegram_id {target_id}.")
+            return
+        if banning:
+            banned_cache.add(target_id)
+            await _kick_from_chat(context, target_id)
+        else:
+            banned_cache.remove(target_id)
+        await update.message.reply_text(f"✅ User {target_id} {subcmd}ned.")
+        logger.info("Admin %s %sned user %s", update.effective_user.id, subcmd, target_id)
 
     elif subcmd == "payments":
-        # List last 10 pending manual payments
-        rows = (
-            db.supabase.table("lingo_payments")
-            .select("id, user_id, amount, currency, created_at, lingo_users(telegram_id)")
-            .eq("status", "pending")
-            .eq("method", "manual_transfer")
-            .order("created_at", desc=True)
-            .limit(10)
-            .execute()
-            .data
-        )
+        rows = await db.get_pending_manual_payments_async(limit=10)
         if not rows:
             await update.message.reply_text("No pending manual payments.")
             return
         lines = ["💳 *Pending manual payments*"]
         for r in rows:
-            tg_id = r.get("lingo_users", {}).get("telegram_id", "?")
+            tg_id = (r.get("lingo_users") or {}).get("telegram_id", "?")
             lines.append(
                 f"ID {r['id']} | User {tg_id} | {r['amount']} {r['currency']} | {r['created_at'][:10]}"
             )
@@ -103,21 +146,12 @@ async def admin_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     elif subcmd == "broadcast" and len(args) >= 2:
         # /admin broadcast Your message here
         msg = " ".join(args[1:])
-        users = (
-            db.supabase.table("lingo_users")
-            .select("telegram_id")
-            .neq("banned", True)
-            .execute()
-            .data
+        await update.message.reply_text("⏳ Broadcast started…")
+        # Background task: updates are processed one at a time, so
+        # awaiting the whole send here would freeze the bot.
+        context.application.create_task(
+            _run_text_broadcast(context, update.effective_chat.id, msg)
         )
-        sent = 0
-        for u in users:
-            try:
-                await context.bot.send_message(chat_id=u["telegram_id"], text=msg)
-                sent += 1
-            except Exception:
-                pass
-        await update.message.reply_text(f"✅ Broadcast sent to {sent} users.")
 
     else:
         await update.message.reply_text(

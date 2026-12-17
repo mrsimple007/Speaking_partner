@@ -13,6 +13,7 @@ from typing import Optional
 from supabase import create_client, Client
 
 from bot import config
+from bot.premium_utils import compute_premium_until
 
 supabase: Client = create_client(config.SUPABASE_URL, config.SUPABASE_SERVICE_KEY)
 
@@ -250,11 +251,90 @@ def get_pending_payment_for_user(user_id: int) -> Optional[dict]:
     return res.data[0] if res.data else None
 
 
-def activate_premium(telegram_id: int, days: int) -> None:
-    until = datetime.now(timezone.utc) + timedelta(days=days)
+def activate_premium(telegram_id: int, days: int) -> datetime:
+    """Grants `days` of Premium, stacked on top of any time still left.
+    Returns the new expiry."""
+    res = (
+        supabase.table("lingo_users")
+        .select("premium_until")
+        .eq("telegram_id", telegram_id)
+        .limit(1)
+        .execute()
+    )
+    current = res.data[0].get("premium_until") if res.data else None
+    until = compute_premium_until(current, days)
     supabase.table("lingo_users").update(
         {"premium": True, "premium_until": until.isoformat()}
     ).eq("telegram_id", telegram_id).execute()
+    return until
+
+
+def expire_lapsed_premium() -> int:
+    """Turns the premium flag off for everyone whose premium_until has
+    passed. Returns how many users were expired."""
+    res = (
+        supabase.table("lingo_users")
+        .update({"premium": False})
+        .eq("premium", True)
+        .lt("premium_until", datetime.now(timezone.utc).isoformat())
+        .execute()
+    )
+    return len(res.data or [])
+
+
+def _select_all(query_builder_fn, page_size: int = 1000) -> list:
+    """Pages through a PostgREST select. Supabase caps a single response
+    at 1000 rows, so a plain .execute() silently truncates."""
+    rows, start = [], 0
+    while True:
+        page = query_builder_fn().range(start, start + page_size - 1).execute().data or []
+        rows.extend(page)
+        if len(page) < page_size:
+            return rows
+        start += page_size
+
+
+def get_banned_telegram_ids() -> list:
+    rows = _select_all(
+        lambda: supabase.table("lingo_users").select("telegram_id").eq("banned", True).order("id")
+    )
+    return [r["telegram_id"] for r in rows]
+
+
+def get_confirmed_payment_totals() -> dict:
+    """{currency: {"count": n, "amount": total}} for confirmed payments."""
+    rows = _select_all(
+        lambda: supabase.table("lingo_payments")
+        .select("amount, currency")
+        .eq("status", "confirmed")
+        .order("id")
+    )
+    totals: dict = {}
+    for r in rows:
+        bucket = totals.setdefault(r.get("currency") or "?", {"count": 0, "amount": 0})
+        bucket["count"] += 1
+        bucket["amount"] += float(r.get("amount") or 0)
+    return totals
+
+
+def get_pending_manual_payments(limit: int = 10) -> list:
+    res = (
+        supabase.table("lingo_payments")
+        .select("id, user_id, amount, currency, created_at, lingo_users(telegram_id)")
+        .eq("status", "pending")
+        .eq("method", "manual_transfer")
+        .order("created_at", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    return res.data or []
+
+
+def get_unbanned_telegram_ids() -> list:
+    rows = _select_all(
+        lambda: supabase.table("lingo_users").select("telegram_id").neq("banned", True).order("id")
+    )
+    return [r["telegram_id"] for r in rows]
 
 
 # ---------------------------------------------------------------
@@ -534,8 +614,13 @@ confirm_payment_async = _make_async(confirm_payment)
 reject_payment_async = _make_async(reject_payment)
 get_pending_payment_for_user_async = _make_async(get_pending_payment_for_user)
 activate_premium_async = _make_async(activate_premium)
+expire_lapsed_premium_async = _make_async(expire_lapsed_premium)
 
 get_admin_stats_async = _make_async(get_admin_stats)
+get_banned_telegram_ids_async = _make_async(get_banned_telegram_ids)
+get_confirmed_payment_totals_async = _make_async(get_confirmed_payment_totals)
+get_pending_manual_payments_async = _make_async(get_pending_manual_payments)
+get_unbanned_telegram_ids_async = _make_async(get_unbanned_telegram_ids)
 
 get_user_by_referral_code_async = _make_async(get_user_by_referral_code)
 ensure_referral_code_async = _make_async(ensure_referral_code)

@@ -70,6 +70,8 @@ python main.py
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SERVICE_KEY` | Supabase service role key (server-side only, never expose) |
 | `ADMIN_TELEGRAM_IDS` | Comma-separated Telegram IDs of admins |
+| `NOTIFICATION_ADMIN_IDS` | Comma-separated Telegram IDs that receive payment requests/receipts (default: `ADMIN_IDS`) |
+| `MAINTENANCE_INTERVAL_SECONDS` | How often to expire lapsed Premium and refresh the ban list (default `600`) |
 | `ADMIN_CARD_NUMBER` | Card number shown to users for manual transfer |
 | `ADMIN_CARD_HOLDER` | Card holder name |
 | `ADMIN_TRANSFER_NOTE` | Extra note shown with transfer instructions |

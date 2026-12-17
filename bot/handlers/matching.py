@@ -1,15 +1,21 @@
+import logging
+
 from telegram import Update
 from telegram.ext import ContextTypes, CallbackQueryHandler
 
 from bot import db, keyboards
 from bot.translations import t, language_name, interest_name
 from bot.queue_manager import engine, QueueEntry
+from bot.premium_utils import is_premium_active
+
+logger = logging.getLogger(__name__)
 
 async def _build_queue_entry(user: dict) -> QueueEntry:
     interests = set(await db.get_user_interests_async(user["id"]))
     filter_gender = None
     filter_interests = set()
-    if user.get("premium"):
+    premium = is_premium_active(user)
+    if premium:
         filter_gender = user.get("filter_gender")
         filter_interests = set(user.get("filter_interests") or [])
     return QueueEntry(
@@ -19,7 +25,7 @@ async def _build_queue_entry(user: dict) -> QueueEntry:
         level=user["level"],
         gender=user["gender"],
         interests=interests,
-        premium=bool(user.get("premium")),
+        premium=premium,
         filter_gender=filter_gender,
         filter_interests=filter_interests,
     )
@@ -93,12 +99,27 @@ async def _notify_match(context, recipient, partner):
         reply_markup=keyboards.chat_controls_keyboard(lang),
     )
 
-    # 2. Wait, then simulate partner saying hi
-    await asyncio.sleep(random.uniform(5, 6))
-    await context.bot.send_message(
-        chat_id=recipient["telegram_id"],
-        text=f"👤 Partner: {random.choice(_GREETINGS)}",
+    # 2. Simulated greeting, scheduled in the background. Awaiting the
+    #    5-6 s sleep here used to block the handler, and because updates
+    #    are processed one at a time, that froze the whole bot per match.
+    context.application.create_task(
+        _send_delayed_greeting(context, recipient["telegram_id"], partner["telegram_id"])
     )
+
+
+async def _send_delayed_greeting(context, recipient_tid: int, partner_tid: int) -> None:
+    await asyncio.sleep(random.uniform(5, 6))
+    chat = engine.get_chat(recipient_tid)
+    # Skip if the chat ended (or moved on to someone else) during the wait.
+    if not chat or chat.get("partner_id") != partner_tid:
+        return
+    try:
+        await context.bot.send_message(
+            chat_id=recipient_tid,
+            text=f"👤 Partner: {random.choice(_GREETINGS)}",
+        )
+    except Exception:
+        logger.debug("Failed to send greeting to %s", recipient_tid, exc_info=True)
 
 async def cancel_search(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
