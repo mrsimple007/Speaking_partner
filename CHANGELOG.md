@@ -10,6 +10,9 @@
 - 👥 Speaking-club button in the menu and a club announcement option in `/send` (`COMMUNITY_GROUP_URL`).
 - Migration `002_ai_usage_weekly_stats.sql`.
 
+### Fixed
+- `requirements.txt`: missing newline glued `uvicorn` and `google-genai` onto one line, failing the Railway build. Added a test that the file parses.
+
 ### Changed
 - With AI enabled, long waits get the AI offer instead of being paired with anyone after 45 s.
 - Friendlier searching / partner-found texts (topic tip, AI hint).
