@@ -18,12 +18,29 @@ from telegram.ext import ContextTypes, CallbackQueryHandler
 from bot import db, keyboards
 from bot.translations import t, language_name, interest_name, goal_name
 from bot.queue_manager import engine
+from bot.bans import banned_cache
 
 DECK_BATCH_SIZE = 15
 
 
 import logging
 logger = logging.getLogger(__name__)
+
+def match_partner_id(match: Optional[dict], user_id: int) -> Optional[int]:
+    """The other participant's lingo_users.id, or None if `user_id` is
+    not a participant of `match`. Callback data can be forged by a
+    client, so a match_id from a button must never be trusted on its own."""
+    if not match:
+        return None
+    u1, u2 = match.get("user1_id"), match.get("user2_id")
+    if u1 == u2:
+        return None
+    if user_id == u1:
+        return u2
+    if user_id == u2:
+        return u1
+    return None
+
 
 def format_anketa(user: dict, interests: list, lang: str) -> str:
     return t(
@@ -105,6 +122,13 @@ async def handle_swipe(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     lang = user.get("ui_language", "en")
     logger.info("handle_swipe: user_id=%s action=%s target_id=%s src=%s", user["id"], action, target_id, src)
 
+    target_user = await db.get_user_by_id_async(target_id)
+    if target_user is None or target_id == user["id"]:
+        # Forged/stale callback: unknown user, or a swipe on yourself
+        # (which would otherwise produce a self-match).
+        logger.warning("Rejected swipe from user_id=%s on target_id=%s", user["id"], target_id)
+        return
+
     await db.record_swipe_async(user["id"], target_id, action)
     try:
         await query.edit_message_reply_markup(reply_markup=None)
@@ -112,12 +136,11 @@ async def handle_swipe(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         logger.exception("edit_message_reply_markup failed in handle_swipe")
 
     if action == "like":
-        target_user = await db.get_user_by_id_async(target_id)
-        if target_user and await db.has_liked_async(target_id, user["id"]):
+        if await db.has_liked_async(target_id, user["id"]):
             logger.info("Mutual like detected: user_id=%s <-> target_id=%s", user["id"], target_id)
             match = await db.create_swipe_match_async(user["id"], target_id)
             await _notify_match(context, user, target_user, match)
-        elif target_user:
+        else:
             logger.info("One-sided like: user_id=%s -> target_id=%s", user["id"], target_id)
             await _notify_incoming_like(context, target_user, user)
             try:
@@ -187,25 +210,31 @@ async def start_match_chat(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     lang = user.get("ui_language", "en")
 
     match = await db.get_match_by_id_async(match_id)
-    if not match:
+    partner_db_id = match_partner_id(match, user["id"])
+    if partner_db_id is None:
+        # Not a participant of this match (forged or stale button).
+        logger.warning("Rejected matchchat:start match_id=%s by user_id=%s", match_id, user["id"])
+        await query.message.reply_text(t("match_not_found", lang))
         return
-    partner_db_id = match["user2_id"] if match["user1_id"] == user["id"] else match["user1_id"]
     partner = await db.get_user_by_id_async(partner_db_id)
-    if not partner:
+    if not partner or banned_cache.is_banned(partner["telegram_id"]):
+        await query.message.reply_text(t("match_not_found", lang))
         return
 
     if engine.is_in_chat(telegram_id) or engine.is_in_queue(telegram_id):
         await query.message.reply_text(t("already_in_chat", lang))
         return
-    if engine.is_in_chat(partner["telegram_id"]):
-        await query.message.reply_text(t("partner_busy", lang))
-        return
 
     # In-memory only — no lingo_matches row, no message logging.
-    # engine.start_chat just needs *some* id to key active_chats by;
-    # the swipe match_id is fine since chat.py never looks it up in
-    # lingo_matches for this flow (see note below).
-    await engine.start_chat(telegram_id, partner["telegram_id"], match_id)
+    # source="swipe" so chat.py never looks this id up in lingo_matches.
+    # try_start_chat re-checks both users under the engine lock, so a
+    # concurrent start or queue match can't be overwritten.
+    started = await engine.try_start_chat(
+        telegram_id, partner["telegram_id"], match_id, source="swipe"
+    )
+    if not started:
+        await query.message.reply_text(t("partner_busy", lang))
+        return
     await asyncio.gather(
         db.set_status_async(telegram_id, "chatting"),
         db.set_status_async(partner["telegram_id"], "chatting"),

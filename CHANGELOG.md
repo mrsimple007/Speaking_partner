@@ -12,8 +12,13 @@
 - Delete account works (requires migration `001_user_delete_cascade.sql`) and reports failures.
 - Chats close when the partner has blocked the bot.
 
+### Security
+- Starting a chat from a swipe match now requires being a participant of that match (forged `matchchat:start` callbacks could open a chat with any user). Searching/banned partners can't be pulled into a chat; chat start is atomic.
+- Swipes on yourself or on non-existent users are rejected.
+- Swipe chats no longer write message logs / end reasons / report ids against unrelated `lingo_matches` rows.
+
 ### Added
 - `NOTIFICATION_ADMIN_IDS`, `MAINTENANCE_INTERVAL_SECONDS` env vars.
 - Test suite (`tests/`, run with `python3 -m pytest`).
 
-See `docs/changes/2026-12-17-must-fix-bugs.md`.
+See `docs/changes/2026-12-17-must-fix-bugs.md` and `docs/changes/2026-12-17-match-chat-access.md`.

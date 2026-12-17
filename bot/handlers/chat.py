@@ -233,7 +233,7 @@ async def next_partner(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         partner_id = chat_info["partner_id"]
 
         await typing(context, partner_id)
-        await db.end_match_async(match_id, "next")
+        await _end_match_if_tracked(chat_info, "next")
         await db.set_status_async(partner_id, "idle")
 
         # Notify old partner that this user left
@@ -282,7 +282,11 @@ async def report_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
     # Store partner id temporarily for use in reason callback
     context.user_data["report_partner_id"] = chat_info["partner_id"]
-    context.user_data["report_match_id"] = chat_info["match_id"]
+    # Only queue chats have a lingo_matches row; a swipe chat's id is a
+    # lingo_swipe_matches id and must not go into lingo_reports.match_id.
+    context.user_data["report_match_id"] = (
+        chat_info["match_id"] if chat_info.get("source") == "queue" else None
+    )
 
     await query.message.reply_text(
         t("report_reason_prompt", lang),
@@ -316,7 +320,7 @@ async def submit_report(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     # After report, end the chat and return to menu
     chat_info = await engine.end_chat(telegram_id)
     if chat_info:
-        await db.end_match_async(chat_info["match_id"], "report")
+        await _end_match_if_tracked(chat_info, "report")
         await db.set_status_async(telegram_id, "idle")
 
         partner_id = chat_info["partner_id"]

@@ -114,6 +114,21 @@ class MatchingEngine:
             async with self._lock:
                 self._active_chats[telegram_id_a] = {"partner_id": telegram_id_b, "match_id": match_id, "source": source}
                 self._active_chats[telegram_id_b] = {"partner_id": telegram_id_a, "match_id": match_id, "source": source}
+
+    async def try_start_chat(self, telegram_id_a: int, telegram_id_b: int, match_id,
+                             source: str = "queue") -> bool:
+        """Atomically starts a chat only if neither user is already
+        chatting or waiting in the queue. Returns False (and changes
+        nothing) otherwise, so two concurrent starts can't overwrite
+        each other's active chats."""
+        async with self._lock:
+            for tid in (telegram_id_a, telegram_id_b):
+                if tid in self._active_chats or tid in self._queue:
+                    return False
+            self._active_chats[telegram_id_a] = {"partner_id": telegram_id_b, "match_id": match_id, "source": source}
+            self._active_chats[telegram_id_b] = {"partner_id": telegram_id_a, "match_id": match_id, "source": source}
+            return True
+
     def get_chat(self, telegram_id: int) -> Optional[dict]:
         return self._active_chats.get(telegram_id)
 

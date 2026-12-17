@@ -14,7 +14,7 @@ TRANSLATIONS = {
         "en": "👋 Hey there!\nPick the language you'd like to use the bot in:",
     },
     "welcome": {
-        "uz": "🎉 Xush kelibsiz, LingoMatch oilasiga!\n\Biz siz uchun mukammal til partnerini topamiz 🤝\nBir necha oddiy savollarga javob bering ⏱",
+        "uz": "🎉 Xush kelibsiz, LingoMatch oilasiga!\n\nBiz siz uchun mukammal til partnerini topamiz 🤝\nBir necha oddiy savollarga javob bering ⏱",
         "ru": "🎉 Добро пожаловать в LingoMatch!\n\nДавайте подберём для вас идеального языкового партнёра 🤝\nОтветьте на пару простых вопросов — это займёт всего минуту ⏱",
         "en": "🎉 Welcome to LingoMatch!\n\nLet's find you the perfect language exchange partner 🤝\nJust answer a few quick questions — it'll take about a minute ⏱",
     },
@@ -152,6 +152,11 @@ TRANSLATIONS = {
         "uz": "⛔ Hisobingiz qoidalarni buzgani uchun bloklangan.",
         "ru": "⛔ Ваш аккаунт заблокирован за нарушение правил.",
         "en": "⛔ Your account has been banned for breaking the rules.",
+    },
+    "match_not_found": {
+        "uz": "⚠️ Bu moslik topilmadi yoki endi mavjud emas.",
+        "ru": "⚠️ Это совпадение не найдено или больше недоступно.",
+        "en": "⚠️ This match wasn't found or is no longer available.",
     },
     "delete_failed": {
         "uz": "⚠️ Akkauntni o'chirib bo'lmadi. Iltimos, keyinroq qayta urinib ko'ring.",
